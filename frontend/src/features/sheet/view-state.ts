@@ -13,6 +13,9 @@ export type View = {
   /** First day shown, and how many days (1–7) from there. */
   start: string;
   span: number;
+  /** False until someone picks a range: the sheet then follows the workspace's
+   *  week start and default number of days (Settings). */
+  rangeChosen: boolean;
   /** "Group matching tasks": people whose first task in the days shown is the
    *  same sit together. Display only; nothing is moved or saved. */
   autoGroup: boolean;
@@ -37,6 +40,7 @@ let view: View = {
   sort: "manual",
   start: currentMonday(),
   span: 7,
+  rangeChosen: false,
   autoGroup: false,
   layoutVersion: 0,
 };

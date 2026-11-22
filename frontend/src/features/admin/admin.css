@@ -277,7 +277,6 @@
 
 /* Settings: grouped rows, each a label with a switch on the right. */
 .settings-group {
-  max-width: 720px;
   margin-top: 18px;
   border: 1px solid #2d2d2d;
   border-radius: 10px;
@@ -431,5 +430,43 @@ button.switch:disabled {
 @media (max-width: 650px) {
   .settings-row {
     flex-wrap: wrap;
+  }
+}
+.settings-select {
+  flex: 0 0 180px;
+}
+.settings-time {
+  width: 110px;
+}
+.settings-to {
+  color: #989898;
+  font-size: 12px;
+}
+[data-theme="light"] .settings-to {
+  color: #6b6b6b;
+}
+/* Settings in two columns on wide screens, one column on narrower ones. */
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  margin-top: 18px;
+}
+/* Both columns end at the same line: the last card in the shorter one stretches. */
+.settings-col {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.settings-col > .settings-group:last-child {
+  flex: 1;
+}
+.settings-col .settings-group,
+.settings-col .settings-group + .settings-group {
+  margin-top: 0;
+}
+@media (max-width: 1100px) {
+  .settings-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

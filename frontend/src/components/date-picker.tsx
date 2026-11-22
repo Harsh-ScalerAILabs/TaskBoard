@@ -83,6 +83,8 @@ export function Calendar({
   clearable = false,
   onPick,
   onPickRange,
+  thisWeekDays = 7,
+  weekStart = "monday",
   onOpenChange,
   handle,
 }: {
@@ -95,6 +97,9 @@ export function Calendar({
   clearable?: boolean;
   onPick: (day: string) => void;
   onPickRange?: (start: string, end: string) => void;
+  /** Range mode: days "This week" selects from the start of the week. */
+  thisWeekDays?: number;
+  weekStart?: "monday" | "sunday";
   onOpenChange?: (open: boolean) => void;
   handle: Ref<CalendarHandle>;
 }) {
@@ -246,7 +251,7 @@ export function Calendar({
       moveFocus(`${m}-${pad(Math.min(Number(focusDay.slice(-2)), 28))}`);
     } else if (e.key === "Home" || e.key === "End") {
       e.preventDefault();
-      const mon = weekOf(focusDay);
+      const mon = weekOf(focusDay, weekStart);
       moveFocus(e.key === "Home" ? mon : addDays(mon, 6));
     }
   }
@@ -255,7 +260,7 @@ export function Calendar({
     mode === "range"
       ? inRange(day)
       : Boolean(value) &&
-        (mode === "week" ? weekOf(day) === value : day === value);
+        (mode === "week" ? weekOf(day, weekStart) === value : day === value);
   // Range mode shows the range being picked (anchor to pointer), or the
   // current one.
   const [rangeStart, rangeLast] =
@@ -321,12 +326,15 @@ export function Calendar({
                 </button>
               </div>
               <div className="dp-grid" role="grid">
-                {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => (
+                {(weekStart === "sunday"
+                  ? ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
+                  : ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
+                ).map((d) => (
                   <span key={d} className="dp-dow">
                     {d}
                   </span>
                 ))}
-                {calendarDays(view.month).map((day, i) => {
+                {calendarDays(view.month, weekStart).map((day, i) => {
                   const sel = selected(day),
                     col = i % 7;
                   const cls = [
@@ -388,8 +396,11 @@ export function Calendar({
                   data-today
                   onClick={() => {
                     if (mode !== "range") return pick(today());
-                    const monday = weekOf(today());
-                    onPickRange?.(monday, addDays(monday, 6));
+                    const first = weekOf(today(), weekStart);
+                    onPickRange?.(
+                      first,
+                      addDays(first, Math.max(1, thisWeekDays) - 1),
+                    );
                     close();
                     trigger.current?.focus();
                   }}

@@ -713,21 +713,41 @@ def test_workspace_settings_defaults_save_validate_and_reach_everyone(client, da
     api = Api(client)
     admin = api.login("admin@example.test", "test-password-long")[1]
     defaults = api.data("state", admin)["settings"]
-    assert defaults == {
-        "colors": {
-            "empty": "#facc15",
-            "assigned": "",
-            "priority": "",
-            "leave": "#f87171",
-            "locked": "",
-        },
+    assert defaults["colors"] == {
+        "empty": "#facc15",
+        "assigned": "",
+        "priority": "",
+        "leave": "#f87171",
+        "locked": "",
+    }
+    # Defaults keep the old behaviour.
+    assert {k: v for k, v in defaults.items() if k != "colors"} == {
         "showWeekends": True,
         "groupByDefault": False,
+        "weekStart": "monday",
+        "defaultDays": 7,
+        "rowHeight": "comfortable",
+        "showTaskCount": False,
+        "highlightToday": False,
+        "editorsCanBold": True,
+        "lockPastWeeks": False,
+        "priorityNeedsTask": False,
+        "notifyCleared": True,
+        "notifyPriorityOnly": True,
+        "quietHours": {"enabled": False, "start": "09:00", "end": "19:00"},
+        "slackLink": True,
     }
     for bad in (
         {"colors": {"empty": "red"}},
         {"colors": {"sparkle": "#ffffff"}},
         {"showWeekends": "no"},
+        {"weekStart": "friday"},
+        {"defaultDays": 0},
+        {"defaultDays": 8},
+        {"rowHeight": "huge"},
+        {"quietHours": {"start": "25:00"}},
+        {"quietHours": {"enabled": "yes"}},
+        {"sparkle": True},
         {},
     ):
         assert api.write("settings", bad, admin)[0] == 400, bad
@@ -750,3 +770,80 @@ def test_workspace_settings_defaults_save_validate_and_reach_everyone(client, da
     viewer = api.login("v@example.test", "viewer-password-long")[1]
     assert api.data("state", viewer)["settings"]["showWeekends"] is False
     assert api.write("settings", {"showWeekends": True}, viewer)[0] == 403
+
+
+def test_editing_and_slack_settings_are_enforced_on_the_server(client, database_url):
+    from datetime import date, timedelta
+
+    from app.services.settings import week_start
+
+    api = Api(client)
+    admin = api.login("admin@example.test", "test-password-long")[1]
+    api.write("member", {"name": "Asha", "email": "asha@example.test", "teamId": 1}, admin)
+    st = api.data("state", admin)
+    asha = next(m for m in st["members"] if m["name"] == "Asha")
+    section = asha["section"]
+    editor_body = {"name": "E", "email": "e@example.test", "password": "editor-password-long"}
+    api.write("users", {**editor_body, "role": "viewer"}, admin)
+    api.write("categories/editors", {"name": section, "emails": ["e@example.test"]}, admin)
+    editor = api.login("e@example.test", "editor-password-long")[1]
+
+    this_week = week_start(date.today(), "monday")
+    last_week = (this_week - timedelta(days=3)).isoformat()
+    cell = lambda day, value, **extra: {  # noqa: E731
+        "cells": [{"memberId": asha["id"], "day": day, "value": value, **extra}]
+    }
+    pending = lambda: [  # noqa: E731
+        (i["day"], i["status"]) for i in api.data("notifications", admin)["items"]
+    ]
+
+    # Lock past weeks: editors are refused, admins are not.
+    assert api.write("settings", {"lockPastWeeks": True}, admin)[0] == 200
+    assert api.write("cells", cell(last_week, "Old"), editor) == (
+        400,
+        {"error": "Past weeks are locked. Ask an admin to change them."},
+    )
+    assert api.write("cells", cell(last_week, "Old"), admin)[0] == 200
+    assert api.write("cells", cell(this_week.isoformat(), "Now"), editor)[0] == 200
+
+    # A priority needs a task.
+    later = (this_week + timedelta(days=9)).isoformat()
+    assert api.write("settings", {"priorityNeedsTask": True}, admin)[0] == 200
+    assert api.write("cells", cell(later, "", priority=True), admin)[0] == 400
+    assert api.write("cells", cell(later, "Ship", priority=True), admin)[0] == 200
+
+    # Bolding names: editors only while allowed.
+    assert api.write("member-format", {"id": asha["id"], "bold": True}, editor)[0] == 200
+    assert api.write("settings", {"editorsCanBold": False}, admin)[0] == 200
+    assert api.write("member-format", {"id": asha["id"], "bold": False}, editor)[0] == 403
+    assert api.write("member-format", {"id": asha["id"], "bold": False}, admin)[0] == 200
+
+    # Slack: cleared tasks and star-only changes can be left out.
+    assert (
+        api.write("settings", {"notifyCleared": False, "notifyPriorityOnly": False}, admin)[0]
+        == 200
+    )
+    before = len(pending())
+    assert api.write("cells", cell(later, ""), admin)[0] == 200  # cleared: no message
+    other = (this_week + timedelta(days=11)).isoformat()
+    assert api.write("cells", cell(other, "Docs"), admin)[0] == 200  # real change: message
+    assert api.write("cells", cell(other, "Docs", priority=True), admin)[0] == 200  # star only
+    assert len(pending()) == before + 1
+
+
+def test_quiet_hours_window_and_week_start():
+    from datetime import date, datetime
+
+    from app.services.settings import in_working_hours, week_start
+
+    on = {"quietHours": {"enabled": True, "start": "09:00", "end": "19:00"}}
+    at = lambda hhmm: datetime(2026, 11, 23, *map(int, hhmm.split(":")))  # noqa: E731
+    assert in_working_hours(on, at("09:00")) and in_working_hours(on, at("18:59"))
+    assert not in_working_hours(on, at("19:00")) and not in_working_hours(on, at("08:59"))
+    night = {"quietHours": {"enabled": True, "start": "22:00", "end": "06:00"}}
+    assert in_working_hours(night, at("23:30")) and not in_working_hours(night, at("12:00"))
+    assert in_working_hours({"quietHours": {**on["quietHours"], "enabled": False}}, at("03:00"))
+    sunday = date(2026, 11, 22)
+    assert week_start(sunday, "monday") == date(2026, 11, 16)
+    assert week_start(sunday, "sunday") == sunday
+    assert week_start(date(2026, 11, 25), "sunday") == date(2026, 11, 22)

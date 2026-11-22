@@ -5,12 +5,14 @@ import logging
 import re
 import time
 from collections.abc import Callable
+from datetime import datetime
 
 from anyio import to_thread
 from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from ..models import Notification
+from ..services.settings import in_working_hours
 from .client import SlackError, slack_client
 
 logger = logging.getLogger(__name__)
@@ -123,7 +125,13 @@ def start_slack_worker(
     """Runs delivery in the background; returns a function that stops it."""
     if not token:
         return lambda: None
-    send = slack_client(token, link=link)
+
+    def prefs() -> dict:
+        from ..services.settings import read
+
+        with sessions() as db:
+            return read(db)
+
     global _wake, _loop
     _wake, _loop = asyncio.Event(), asyncio.get_running_loop()
     event = _wake
@@ -132,6 +140,15 @@ def start_slack_worker(
         while True:
             event.clear()
             try:
+                settings = await to_thread.run_sync(prefs)
+                # Quiet hours: messages wait and go out when the working window opens.
+                if not in_working_hours(settings, datetime.now()):
+                    try:
+                        await asyncio.wait_for(event.wait(), 60)
+                    except TimeoutError:
+                        pass
+                    continue
+                send = slack_client(token, link=link if settings["slackLink"] else "")
                 worked = await to_thread.run_sync(deliver_next, sessions, send, None, allowed)
             except Exception:
                 logger.error("Slack notification worker could not update its queue.")

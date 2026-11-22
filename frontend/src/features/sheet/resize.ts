@@ -96,8 +96,10 @@ export function attachResize(
       .querySelector(`[data-column-resize="${index}"]`)
       ?.setAttribute("aria-valuenow", String(sizes.columns[index]));
   }
+  // The workspace's default row height (Settings); rows resized by hand keep theirs.
+  const defaultRow = Number(wrapper.dataset.rowHeight) || 40;
   function paintRow(id: string) {
-    const height = sizes.rows[id] || 40,
+    const height = sizes.rows[id] || defaultRow,
       row = rowElements.get(id);
     if (!row) return;
     row.style.height = `${height}px`;
@@ -137,7 +139,7 @@ export function attachResize(
     const min = column ? (id ? 100 : 150) : 32,
       max = column ? 800 : 400;
     const current = () =>
-      column ? sizes.columns[id as number] : sizes.rows[id] || 40;
+      column ? sizes.columns[id as number] : sizes.rows[id] || defaultRow;
     const set = (value: number) => {
       if (column) {
         sizes.columns[id as number] = value;

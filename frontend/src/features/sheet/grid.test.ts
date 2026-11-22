@@ -127,3 +127,12 @@ test("a copied cell pastes back as one cell", () => {
   const tricky = 'Line one\nsays "hi"\twith tab';
   assert.deepEqual(parseClipboard(cellClipboardText(tricky)), [[tricky]]);
 });
+
+test("weeks can start on Monday or Sunday", () => {
+  assert.equal(weekOf("2026-11-25"), "2026-11-23");
+  assert.equal(weekOf("2026-11-25", "sunday"), "2026-11-22");
+  assert.equal(weekOf("2026-11-22", "monday"), "2026-11-16");
+  assert.equal(weekOf("2026-11-22", "sunday"), "2026-11-22");
+  assert.equal(calendarDays("2026-11", "sunday")[0], "2026-11-01");
+  assert.equal(calendarDays("2026-11")[0], "2026-10-26");
+});

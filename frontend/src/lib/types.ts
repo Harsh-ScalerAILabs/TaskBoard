@@ -159,4 +159,17 @@ export type WorkspaceSettings = {
   colors: Record<CellColorKey, string>;
   showWeekends: boolean;
   groupByDefault: boolean;
+  weekStart: WeekStart;
+  defaultDays: number;
+  rowHeight: "compact" | "comfortable" | "spacious";
+  showTaskCount: boolean;
+  highlightToday: boolean;
+  editorsCanBold: boolean;
+  lockPastWeeks: boolean;
+  priorityNeedsTask: boolean;
+  notifyCleared: boolean;
+  notifyPriorityOnly: boolean;
+  quietHours: { enabled: boolean; start: string; end: string };
+  slackLink: boolean;
 };
+export type WeekStart = "monday" | "sunday";

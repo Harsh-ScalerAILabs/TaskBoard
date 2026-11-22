@@ -13,6 +13,7 @@
 @import "../features/auth/login.css";
 @import "../features/sheet/tabs.css";
 @import "../components/date-picker.css";
+@import "../components/time-picker.css";
 @import "../features/sheet/category.css";
 @import "../features/admin/admin-shell.css";
 @import "../features/admin/activity.css";

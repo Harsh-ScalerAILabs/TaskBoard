@@ -127,16 +127,26 @@ export function daysBetween(a: string, b: string): number {
   );
 }
 
-export function weekOf(day: string): string {
+/** Days to step back from a weekday (0 = Sunday) to the start of its week. */
+const back = (weekday: number, start: "monday" | "sunday") =>
+  start === "sunday" ? weekday : (weekday + 6) % 7;
+
+export function weekOf(
+  day: string,
+  start: "monday" | "sunday" = "monday",
+): string {
   const d = new Date(day + "T12:00:00Z");
   if (Number.isNaN(d.getTime())) throw Error("Invalid date");
-  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  d.setUTCDate(d.getUTCDate() - back(d.getUTCDay(), start));
   return d.toISOString().slice(0, 10);
 }
 
-export function calendarDays(month: string): string[] {
+export function calendarDays(
+  month: string,
+  start: "monday" | "sunday" = "monday",
+): string[] {
   const first = new Date(month + "-01T12:00:00Z");
-  first.setUTCDate(1 - ((first.getUTCDay() + 6) % 7));
+  first.setUTCDate(1 - back(first.getUTCDay(), start));
   return Array.from({ length: 42 }, (_, i) => {
     const d = new Date(first);
     d.setUTCDate(d.getUTCDate() + i);

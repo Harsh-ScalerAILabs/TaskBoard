@@ -206,3 +206,49 @@ button.slack-held:hover {
 [data-theme="light"] .held-row small {
   color: #6b6b6b;
 }
+
+/* Default row height (Settings): text stays centred in compact and spacious rows. */
+.table-wrap[data-row-height="32"] .cell textarea {
+  min-height: 32px;
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
+.table-wrap[data-row-height="52"] .cell textarea {
+  min-height: 52px;
+  padding-top: 17px;
+  padding-bottom: 17px;
+}
+/* Today's column (Settings → Highlight today). */
+.table-wrap th.is-today {
+  box-shadow: inset 0 -2px #8b82d8;
+  color: #e4e0ff;
+}
+/* An overlay, so it sits on top of the cell colours and keeps the priority bar. */
+.cell.is-today {
+  background-image: linear-gradient(#8b82d81f, #8b82d81f);
+}
+[data-theme="light"] .table-wrap th.is-today {
+  box-shadow: inset 0 -2px #6d5fd0;
+  color: #3d2f9e;
+}
+[data-theme="light"] .cell.is-today {
+  background-image: linear-gradient(#6d5fd014, #6d5fd014);
+}
+/* Task count beside each name (Settings → Show task count). */
+.task-count {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 9px;
+  background: #2a2a2a;
+  color: #bdbdbd;
+  font-size: 10px;
+  font-weight: 700;
+  text-align: center;
+  vertical-align: 1px;
+}
+[data-theme="light"] .task-count {
+  background: #ececec;
+  color: #555;
+}

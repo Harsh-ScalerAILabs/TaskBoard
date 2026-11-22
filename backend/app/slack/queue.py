@@ -24,6 +24,8 @@ def queue_changes(
     actor: str,
     before_priority: dict[str, bool] | None = None,
     hold: bool = False,
+    notify_cleared: bool = True,
+    notify_priority_only: bool = True,
 ) -> None:
     """Queues one Slack DM per cell whose task or priority really changed.
 
@@ -46,6 +48,11 @@ def queue_changes(
         old_priority = bool(before_priority.get(key))
         new_priority = cell["priority"] if cell.get("priority") is not None else old_priority
         if old == cell["value"] and old_priority == new_priority:
+            continue
+        # Workspace settings: skip cleared tasks and star-only changes when turned off.
+        if not notify_cleared and old and not cell["value"].strip():
+            continue
+        if not notify_priority_only and old == cell["value"]:
             continue
         previous = after.get(f"{cell['memberId']}:{day_before(cell['day'])}") or ""
         if cell["value"].strip() and same_task(cell["value"], previous):

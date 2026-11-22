@@ -20,6 +20,7 @@ import { SlackHeldButton } from "./slack-held";
 import {
   dateAt,
   days,
+  localToday,
   setView,
   useView,
   visibleRows,
@@ -36,8 +37,19 @@ let groupDefaultApplied = false;
 
 export function WeeklySheet({ initial }: { initial: WorkspaceState }) {
   const state = useWorkspace(initial);
-  const view = useView();
+  const stored = useView();
   const admin = state.user.role === "admin";
+  const prefs = state.settings;
+  const weekStart = prefs?.weekStart ?? "monday";
+  // Until someone picks a range, open on this week from the workspace's week
+  // start, for its default number of days (the same on the server and client).
+  const view = stored.rangeChosen
+    ? stored
+    : {
+        ...stored,
+        start: weekOf(localToday(), weekStart),
+        span: prefs?.defaultDays ?? 7,
+      };
   const rows = visibleRows(state, view),
     // Weekends can be hidden in Settings.
     dates = days(view.start, view.span).filter(
@@ -156,7 +168,13 @@ export function WeeklySheet({ initial }: { initial: WorkspaceState }) {
           <button
             id="previous"
             aria-label="Previous days"
-            onClick={() => setView({ start: dateAt(view.start, -view.span) })}
+            onClick={() =>
+              setView({
+                start: dateAt(view.start, -view.span),
+                span: view.span,
+                rangeChosen: true,
+              })
+            }
           >
             ‹
           </button>
@@ -173,7 +191,13 @@ export function WeeklySheet({ initial }: { initial: WorkspaceState }) {
           <button
             id="next"
             aria-label="Next days"
-            onClick={() => setView({ start: dateAt(view.start, view.span) })}
+            onClick={() =>
+              setView({
+                start: dateAt(view.start, view.span),
+                span: view.span,
+                rangeChosen: true,
+              })
+            }
           >
             ›
           </button>
@@ -184,9 +208,22 @@ export function WeeklySheet({ initial }: { initial: WorkspaceState }) {
           handle={calendar}
           value={view.start}
           rangeEnd={dateAt(view.start, view.span - 1)}
-          onPick={(day) => day && setView({ start: weekOf(day), span: 7 })}
+          weekStart={weekStart}
+          thisWeekDays={prefs?.defaultDays ?? 7}
+          onPick={(day) =>
+            day &&
+            setView({
+              start: weekOf(day, weekStart),
+              span: 7,
+              rangeChosen: true,
+            })
+          }
           onPickRange={(start, end) =>
-            setView({ start, span: daysBetween(start, end) + 1 })
+            setView({
+              start,
+              span: daysBetween(start, end) + 1,
+              rangeChosen: true,
+            })
           }
           onOpenChange={(open) =>
             pickDate.current?.setAttribute("aria-expanded", String(open))

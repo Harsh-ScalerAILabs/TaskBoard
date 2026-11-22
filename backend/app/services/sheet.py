@@ -1,5 +1,7 @@
 """Edits made on the weekly sheet."""
 
+from datetime import date
+
 from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -10,6 +12,7 @@ from ..models import Assignment, Member, Priority, Team
 from ..schemas import Body
 from ..slack.queue import queue_changes
 from ..utils.values import hashable_unique, is_int, js_len, truthy, valid_day
+from . import settings
 from .grouping import destination
 from .notifications import holding
 from .workspace import assignments, members, next_position, priorities
@@ -32,6 +35,13 @@ def save_cells(db: Session, account: Account, body: Body) -> None:
     values = assignments(db)
     before = dict(values)
     before_priority = priorities(db)
+    prefs = settings.read(db)
+    # Past weeks are read-only for everyone but admins when an admin locks them.
+    locked_before = (
+        settings.week_start(date.today(), prefs["weekStart"]).isoformat()
+        if prefs["lockPastWeeks"] and not account.is_admin
+        else None
+    )
     checked: list[dict] = []
     for raw in cells:
         cell = raw if isinstance(raw, dict) else {}
@@ -43,6 +53,10 @@ def save_cells(db: Session, account: Account, body: Body) -> None:
         day, value = cell.get("day"), cell.get("value")
         if not valid_day(day) or not isinstance(value, str) or js_len(value) > 1000:
             raise fail(400, "Invalid date or assignment")
+        if locked_before and day < locked_before:
+            raise fail(400, "Past weeks are locked. Ask an admin to change them.")
+        if prefs["priorityNeedsTask"] and cell.get("priority") is True and not value.strip():
+            raise fail(400, "Add a task before marking it as a priority")
         if member["joinedOn"] and day < member["joinedOn"]:
             raise fail(
                 400,
@@ -91,7 +105,17 @@ def save_cells(db: Session, account: Account, body: Body) -> None:
                 .values(team_id=target, position=next_position())
             )
             moves.append({"memberId": member_id, "from": member["teamId"], "to": target})
-    queue_changes(db, rows, before, checked, account.name, before_priority, hold=holding(db))
+    queue_changes(
+        db,
+        rows,
+        before,
+        checked,
+        account.name,
+        before_priority,
+        hold=holding(db),
+        notify_cleared=prefs["notifyCleared"],
+        notify_priority_only=prefs["notifyPriorityOnly"],
+    )
     body["moves"] = moves
 
 
@@ -101,6 +125,8 @@ def format_name(db: Session, account: Account, body: Body) -> None:
         raise fail(404, "Member not found")
     if not can_edit(account, member["section"]):
         raise fail(403, "You can only format names in categories you have edit access to")
+    if not account.is_admin and not settings.read(db)["editorsCanBold"]:
+        raise fail(403, "Only admins can bold names")
     if not isinstance(body.get("bold"), bool):
         raise fail(400, "Bold must be true or false")
     db.execute(update(Member).where(Member.id == member["id"]).values(name_bold=int(body["bold"])))

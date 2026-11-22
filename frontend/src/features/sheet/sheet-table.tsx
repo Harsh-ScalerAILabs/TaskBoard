@@ -19,6 +19,7 @@ import {
   pasteCells,
   type GridCell,
   cellClipboardText,
+  weekOf,
 } from "./grid";
 import { attachResize } from "./resize";
 import {
@@ -28,6 +29,8 @@ import {
   viewLayout,
   type Sort,
   leaveMatcher,
+  localToday,
+  taskList,
 } from "./view-state";
 
 const joinLabel = (d: string) =>
@@ -63,6 +66,14 @@ export function SheetTable({
   autoGroup: boolean;
 }) {
   const admin = state.user.role === "admin";
+  // Workspace settings that shape the table.
+  const prefs = state.settings;
+  const today = localToday();
+  const rowPx = ROW_HEIGHTS[prefs?.rowHeight ?? "comfortable"];
+  // Past weeks are read-only for non-admins when an admin locks them.
+  const lockBefore =
+    prefs?.lockPastWeeks && !admin ? weekOf(today, prefs.weekStart) : null;
+  const isToday = (d: string) => Boolean(prefs?.highlightToday) && d === today;
   const wrap = useRef<HTMLDivElement>(null);
   const heightHandle = useRef<HTMLDivElement>(null);
   // The latest render's values, read by document-level listeners.
@@ -287,7 +298,7 @@ export function SheetTable({
 
   return (
     <>
-      <div className="table-wrap" ref={wrap}>
+      <div className="table-wrap" ref={wrap} data-row-height={rowPx}>
         <table aria-label="Weekly task assignments">
           <colgroup>
             <col className="name-column" />
@@ -311,7 +322,11 @@ export function SheetTable({
                 ></span>
               </th>
               {dates.map((d, i) => (
-                <th key={d} data-day-column={i}>
+                <th
+                  key={d}
+                  data-day-column={i}
+                  className={isToday(d) ? "is-today" : undefined}
+                >
                   {new Date(d + "T12:00:00").toLocaleDateString("en-US", {
                     weekday: "short",
                   })}{" "}
@@ -343,6 +358,18 @@ export function SheetTable({
                 <PersonCell
                   member={m}
                   canEdit={canEdit(m)}
+                  canBold={
+                    canEdit(m) && (admin || prefs?.editorsCanBold !== false)
+                  }
+                  taskCount={
+                    prefs?.showTaskCount
+                      ? new Set(
+                          dates.flatMap((d) =>
+                            taskList(state.assignments[`${m.id}:${d}`] || ""),
+                          ),
+                        ).size
+                      : null
+                  }
                   draggable={sort === "manual" && !query && !grouped}
                   onDragStart={(e) => {
                     if (
@@ -366,7 +393,8 @@ export function SheetTable({
                     key={d}
                     member={m}
                     day={d}
-                    canEdit={canEdit(m)}
+                    canEdit={canEdit(m) && !(lockBefore && d < lockBefore)}
+                    today={isToday(d)}
                     value={state.assignments[`${m.id}:${d}`] ?? ""}
                     priority={Boolean(state.priorities?.[`${m.id}:${d}`])}
                     {...cellProps}
@@ -396,12 +424,16 @@ export function SheetTable({
 function PersonCell({
   member: m,
   canEdit,
+  canBold,
+  taskCount,
   draggable,
   onDragStart,
   onDragEnd,
 }: {
   member: Member;
   canEdit: boolean;
+  canBold: boolean;
+  taskCount: number | null;
   draggable: boolean;
   onDragStart: (e: DragEvent<HTMLTableCellElement>) => void;
   onDragEnd: () => void;
@@ -411,7 +443,7 @@ function PersonCell({
     if (e.target !== e.currentTarget) return;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
       e.preventDefault();
-      if (!canEdit || e.repeat || saving.current) return;
+      if (!canBold || e.repeat || saving.current) return;
       saving.current = true;
       await mutate("member-format", { id: m.id, bold: !m.nameBold });
       saving.current = false;
@@ -450,6 +482,14 @@ function PersonCell({
       <span className={`person-name ${m.nameBold ? "name-bold" : ""}`}>
         {m.name}
       </span>
+      {taskCount !== null && (
+        <span
+          className="task-count"
+          title={`${taskCount} task${taskCount === 1 ? "" : "s"} in these days`}
+        >
+          {taskCount}
+        </span>
+      )}
       {canEdit && (
         <button
           className="person-edit"
@@ -482,6 +522,7 @@ type CellProps = {
   member: Member;
   day: string;
   canEdit: boolean;
+  today: boolean;
   value: string;
   priority: boolean;
   state: WorkspaceState;
@@ -509,15 +550,19 @@ function fitHeight(el: HTMLTextAreaElement) {
 
 // Empty cells, cells mentioning leave (any capitalisation) and cells with a task each
 // get a class the workspace's cell colours (Settings) can tint.
+const ROW_HEIGHTS = { compact: 32, comfortable: 40, spacious: 52 } as const;
+
 function cellTone(value: string) {
   if (!value.trim()) return " cell-empty";
   return leaveMatcher().test(value) ? " cell-leave" : " cell-assigned";
 }
 
 function Cell({
+  state,
   member: m,
   day,
   canEdit,
+  today,
   value,
   priority,
   autoGroup,
@@ -563,7 +608,7 @@ function Cell({
     // Days before someone joined are blank, darkened and locked.
     return (
       <td
-        className="cell before-join"
+        className={`cell before-join${today ? " is-today" : ""}`}
         data-member={m.id}
         data-day={day}
         title={`${m.name} joined on ${joinLabel(m.joinedOn!)}`}
@@ -589,7 +634,7 @@ function Cell({
 
   return (
     <td
-      className={`cell${priority ? " priority-cell" : ""}${cellTone(shown)}`}
+      className={`cell${priority ? " priority-cell" : ""}${cellTone(shown)}${today ? " is-today" : ""}`}
       data-member={m.id}
       data-day={day}
       onPointerEnter={(e) => onEnter(e.currentTarget)}
@@ -676,7 +721,9 @@ function Cell({
             });
         }}
       />
-      {canEdit ? (
+      {/* With "priority needs a task", empty cells get no star to set. */}
+      {canEdit &&
+      !(state.settings?.priorityNeedsTask && !priority && !shown.trim()) ? (
         <button
           className="priority-toggle"
           aria-pressed={priority}
