@@ -1,0 +1,9 @@
+.env
+.env.*
+data
+node_modules
+tests
+scripts
+*.md
+compose.yaml
+.git
