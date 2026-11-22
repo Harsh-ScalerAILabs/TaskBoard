@@ -1,0 +1,216 @@
+/* Calendar popover (datepicker.js): week picker and every date field. */
+.datepicker {
+  --dp-bg: #0b0b0b;
+  --dp-fg: #ededed;
+  --dp-muted: #6f6f6f;
+  --dp-line: #262626;
+  --dp-hover: #1c1c1c;
+  --dp-band: #1f1f1f;
+  --dp-sel-bg: #fff;
+  --dp-sel-fg: #000;
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: 288px;
+  padding: 14px;
+  border: 1px solid var(--dp-line);
+  border-radius: 14px;
+  background: var(--dp-bg);
+  color: var(--dp-fg);
+  box-shadow:
+    0 18px 50px #000a,
+    0 0 0 1px #ffffff08 inset;
+  font: inherit;
+  opacity: 0;
+  transform: translateY(-4px) scale(0.98);
+  transform-origin: top center;
+  transition:
+    opacity 0.16s ease,
+    transform 0.16s ease,
+    overlay 0.16s allow-discrete,
+    display 0.16s allow-discrete;
+}
+.datepicker:popover-open {
+  opacity: 1;
+  transform: none;
+}
+@starting-style {
+  .datepicker:popover-open {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+[data-theme="light"] .datepicker {
+  --dp-bg: #fff;
+  --dp-fg: #111;
+  --dp-muted: #a3a3a3;
+  --dp-line: #e2e2e2;
+  --dp-hover: #f2f2f2;
+  --dp-band: #ededed;
+  --dp-sel-bg: #000;
+  --dp-sel-fg: #fff;
+  box-shadow: 0 18px 50px #0000001f;
+}
+.dp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 10px;
+}
+.dp-head strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.1px;
+}
+.datepicker button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  padding: 0;
+}
+.dp-nav {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: var(--dp-muted) !important;
+}
+.dp-nav:hover {
+  background: var(--dp-hover) !important;
+  color: var(--dp-fg) !important;
+}
+.dp-next svg {
+  transform: scaleX(-1);
+}
+.dp-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  row-gap: 2px;
+}
+.dp-dow {
+  display: grid;
+  place-items: center;
+  height: 28px;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dp-muted);
+}
+.datepicker .dp-day {
+  position: relative;
+  height: 36px;
+  font-size: 12.5px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  border-radius: 9px;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+.datepicker .dp-day:hover {
+  background: var(--dp-hover);
+}
+.datepicker .dp-out {
+  color: var(--dp-muted);
+}
+.datepicker .dp-today::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 5px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.datepicker .dp-selected {
+  background: var(--dp-sel-bg);
+  color: var(--dp-sel-fg);
+  font-weight: 700;
+}
+.datepicker .dp-selected:hover {
+  background: var(--dp-sel-bg);
+}
+.datepicker .dp-in-week {
+  border-radius: 0;
+  background: var(--dp-band);
+  color: var(--dp-fg);
+}
+.datepicker .dp-in-week:hover {
+  background: var(--dp-hover);
+}
+.datepicker .dp-in-week.dp-out {
+  color: var(--dp-muted);
+}
+.datepicker .dp-week-start {
+  border-radius: 9px 0 0 9px;
+  background: var(--dp-sel-bg);
+  color: var(--dp-sel-fg);
+}
+.datepicker .dp-week-end {
+  border-radius: 0 9px 9px 0;
+  background: var(--dp-sel-bg);
+  color: var(--dp-sel-fg);
+}
+.datepicker .dp-week-start:hover,
+.datepicker .dp-week-end:hover {
+  background: var(--dp-sel-bg);
+}
+.datepicker .dp-day:focus-visible {
+  outline: 2px solid var(--dp-fg);
+  outline-offset: -2px;
+}
+.dp-foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--dp-line);
+}
+.datepicker .dp-link {
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--dp-fg);
+}
+.datepicker .dp-link:hover {
+  background: var(--dp-hover);
+}
+.datepicker [data-clear] {
+  color: var(--dp-muted);
+}
+/* Date field trigger. */
+.date-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+}
+.date-trigger svg {
+  flex-shrink: 0;
+  opacity: 0.65;
+}
+.date-trigger[aria-expanded="true"] {
+  border-color: currentColor;
+}
+.date-placeholder {
+  color: #7a7a7a;
+}
+.week #pick-date[aria-expanded="true"] {
+  background: #1c1c1c;
+}
+[data-theme="light"] .week #pick-date[aria-expanded="true"] {
+  background: #ededed;
+}
+@media (prefers-reduced-motion: reduce) {
+  .datepicker {
+    transition: none;
+  }
+}

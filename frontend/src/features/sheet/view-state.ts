@@ -1,0 +1,166 @@
+"use client";
+
+// What the weekly sheet is showing. It lives outside React so it survives
+// moving to the admin pages and back, as it did in the single-page app.
+import { useSyncExternalStore } from "react";
+import type { Member, WorkspaceState } from "@/lib/types";
+
+export type Sort = "manual" | "az" | "load";
+export type View = {
+  section: string;
+  query: string;
+  sort: Sort;
+  week: string;
+  autoGroup: boolean;
+  /** Bumped when browser-stored layout (row/column/tab order) changes. */
+  layoutVersion: number;
+};
+
+const pad = (n: number) => String(n).padStart(2, "0");
+export function localToday() {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+function currentMonday() {
+  const d = new Date();
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+let view: View = {
+  section: "All teams",
+  query: "",
+  sort: "manual",
+  week: currentMonday(),
+  autoGroup: true,
+  layoutVersion: 0,
+};
+const listeners = new Set<() => void>();
+export function setView(patch: Partial<View>) {
+  view = { ...view, ...patch };
+  listeners.forEach((l) => l());
+}
+export const getView = () => view;
+export function useView() {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => {
+        listeners.delete(l);
+      };
+    },
+    () => view,
+    () => view,
+  );
+}
+const bumpLayout = () => setView({ layoutVersion: view.layoutVersion + 1 });
+
+export const dateAt = (week: string, n: number) => {
+  const d = new Date(week + "T12:00:00Z");
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+// ---- Row order kept in this browser for each account. Day columns always
+// follow the calendar (Mon → Sun) and cannot be reordered; any order saved by
+// an earlier version is ignored. ----
+export type Layout = { rows: number[]; columns: number[] };
+const DEFAULT_COLUMNS = [0, 1, 2, 3, 4, 5, 6];
+export function viewLayout(userId: number | undefined): Layout {
+  try {
+    const value = JSON.parse(
+      localStorage.getItem(`taskboard-layout-${userId}`) || "{}",
+    );
+    return {
+      rows: Array.isArray(value.rows) ? value.rows : [],
+      columns: DEFAULT_COLUMNS,
+    };
+  } catch {
+    return { rows: [], columns: DEFAULT_COLUMNS };
+  }
+}
+export function saveViewLayout(userId: number, value: Layout) {
+  try {
+    localStorage.setItem(`taskboard-layout-${userId}`, JSON.stringify(value));
+  } catch {}
+  bumpLayout();
+}
+
+export const days = (state: WorkspaceState, week: string) =>
+  viewLayout(state.user.id).columns.map((n) => dateAt(week, n));
+
+export const taskList = (s: string) => [
+  ...new Set(
+    s
+      .split(/[/\n+]/)
+      .map((t) => t.trim())
+      .filter((t) => t && t !== "-" && t.toLowerCase() !== "leave"),
+  ),
+];
+
+// Admins edit everything; others only the categories an admin gave them edit access to.
+export const editable = (state: WorkspaceState, m: Member) =>
+  state.user.role === "admin" ||
+  Boolean(state.editableSections?.includes(m.section));
+
+export const beforeJoin = (m: Member, d: string) =>
+  Boolean(m.joinedOn && d < m.joinedOn);
+
+export function visibleRows(state: WorkspaceState, v: View): Member[] {
+  const dates = days(state, v.week);
+  const count = (m: Member) =>
+    new Set(
+      dates.flatMap((d) => taskList(state.assignments[`${m.id}:${d}`] || "")),
+    ).size;
+  const rows = state.members.filter(
+    (m) =>
+      (v.section === "All teams" || m.section === v.section) &&
+      (!v.query ||
+        [
+          m.name,
+          m.email,
+          ...dates.map((d) => state.assignments[`${m.id}:${d}`] || ""),
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(v.query.toLowerCase())),
+  );
+  if (v.sort === "manual" && state.user.role !== "admin") {
+    const order = viewLayout(state.user.id).rows,
+      rank = new Map(order.map((id, i) => [id, i]));
+    rows.sort(
+      (a, b) =>
+        (rank.get(a.id) ?? order.length) - (rank.get(b.id) ?? order.length),
+    );
+  }
+  if (v.sort === "az") rows.sort((a, b) => a.name.localeCompare(b.name));
+  if (v.sort === "load")
+    rows.sort((a, b) => count(b) - count(a) || a.name.localeCompare(b.name));
+  return rows;
+}
+
+// ---- Category tab order: admins reorder for everyone (saved on the server);
+// others keep a personal order in this browser. ----
+const tabOrderKey = (userId: number) => `taskboard-tab-order-${userId}`;
+export function tabSections(state: WorkspaceState): string[] {
+  if (state.user.role === "admin") return state.sections;
+  let saved: unknown = [];
+  try {
+    saved = JSON.parse(
+      localStorage.getItem(tabOrderKey(state.user.id)) || "[]",
+    );
+  } catch {}
+  const known = Array.isArray(saved)
+    ? (saved as string[]).filter((s) => state.sections.includes(s))
+    : [];
+  return [...known, ...state.sections.filter((s) => !known.includes(s))];
+}
+export function saveLocalTabOrder(userId: number, order: string[]) {
+  try {
+    localStorage.setItem(tabOrderKey(userId), JSON.stringify(order));
+  } catch {}
+  bumpLayout();
+}
+
+export const normalizeName = (name: string) =>
+  name.normalize("NFKC").trim().replace(/\s+/g, " ");

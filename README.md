@@ -1,4 +1,4 @@
-<p align="center"><img src="public/assets/banner.png" alt="TaskBoard" width="640"></p>
+<p align="center"><img src="frontend/public/assets/banner.png" alt="TaskBoard" width="640"></p>
 
 # TaskBoard
 
@@ -6,7 +6,7 @@ A team allocation platform with a minimal dark spreadsheet interface. Node.js 24
 
 ## Branding
 
-Brand images live in `public/assets/` and are served by the app:
+Brand images live in `frontend/public/assets/` and are served by the web app:
 
 | File | Used for |
 | --- | --- |
@@ -17,35 +17,46 @@ Brand images live in `public/assets/` and are served by the app:
 
 <p>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="public/assets/logo-white.png">
-    <img src="public/assets/logo-black.png" alt="TaskBoard logo" width="64">
+    <source media="(prefers-color-scheme: dark)" srcset="frontend/public/assets/logo-white.png">
+    <img src="frontend/public/assets/logo-black.png" alt="TaskBoard logo" width="64">
   </picture>
 </p>
 
-To add a new file under `public/`, also list it in the static file map in `src/server.js`; the server only serves files listed there.
+Anything placed under `frontend/public/` is served as-is by Next.js.
+
+## Stack and layout
+
+TaskBoard uses the same stack and layout as Loop:
+
+| Folder | What it is |
+| --- | --- |
+| `backend/` | Python **FastAPI** API (`uv`, `ruff`, `pytest`). `app/routes` → `app/controllers` → `app/services`, with SQLAlchemy models in `app/models`, sign-in and sessions in `app/auth`, request guards in `app/middleware`, the Slack delivery worker in `app/slack`, and **Alembic** migrations in `migrations/`. All endpoints are under `/api/v1`. |
+| `frontend/` | **Next.js** (React, TypeScript, Tailwind CSS, TanStack Query; `pnpm`). Pages in `src/app`, screens in `src/features/{auth,sheet,admin}`, shared UI in `src/components`, and every API call goes through `src/lib/api.ts`. `src/app/api/v1/[...path]` forwards browser requests to the API with the session as a Bearer token. |
+| `compose.yaml` | Local PostgreSQL 17. |
+| `scripts/` | Database backup and the dev-server stop script. |
 
 ## Run
 
-Requires Docker. Copy `.env.example` to `.env` and fill in the Google sign-in client ID and secret, then:
+Requires Docker, [uv](https://docs.astral.sh/uv/) and pnpm. Copy `backend/.env.example` to `backend/.env` (Google sign-in client ID and secret) and `frontend/.env.example` to `frontend/.env.local`, then:
 
 ```sh
-npm install
-npm run db:up      # PostgreSQL 17 in Docker on 127.0.0.1:55433 (data kept in the taskboard_postgres volume)
-npm run dev        # http://127.0.0.1:3002
+pnpm db:up        # PostgreSQL 17 in Docker on 127.0.0.1:55433 (data kept in the taskboard_postgres volume)
+pnpm db:migrate   # apply database migrations
+pnpm dev          # web app on http://localhost:3002, API on http://127.0.0.1:8102
 ```
 
-Sign-in is Google only, restricted to `ALLOWED_DOMAIN` (default `scalerailabs.com`). The schema is created automatically on startup. `npm run db:down` stops the database and keeps its data.
+`pnpm dev:api` and `pnpm dev:platform` run either server on its own; `pnpm kill` stops this checkout's servers and leaves the database running; `pnpm db:down` stops the database and keeps its data.
 
-**Moving from the old SQLite file:** `npm run db:migrate-sqlite` copies `data/tracker.sqlite` into an empty Postgres database, keeping all ids, and checks the row counts. It never modifies the SQLite file and refuses to run if Postgres already has data.
+Sign-in is Google only, restricted to `ALLOWED_DOMAIN` (default `scalerailabs.com`). In Google Cloud, the OAuth client needs `{PUBLIC_ORIGIN}/api/v1/auth/google/callback` as an authorized redirect URI (for local use, `http://localhost:3002/api/v1/auth/google/callback`). Open the app at that same address: `localhost` and `127.0.0.1` keep separate cookies.
 
 A fresh database starts with Devs, QA, MultiRL, Evals, Platform, Enterprise Data, and Coding RL sections. This local workspace now contains a screenshot-derived partial import: 104 visible employees and 78 assignment cells for November 5, 2026. The interface is a single spreadsheet with category tabs, search, week navigation and an Add people button for admins. There is no sidebar, statistics area, group-header row or team creation. Sorting, export and account settings are under the ··· menu. Leads can edit names, emails and assignments within their own section; admins can move people using the Section field in the person editor. Double-click a name to select it, then press Cmd+B (Mac) or Ctrl+B to toggle persistent bold formatting. Press Enter or click the pencil to edit the person’s details.
 
 
 ## Access
 
-Open **Access** in the header to see permissions. Admins manage an explicit admin list: grant access to an existing account, create an admin account, or remove admin access. Everyone else is Non-admin by default; non-admins do not need a separate access entry. Non-admins can see their own account and permissions. The server rejects non-admin workspace writes, including requests from legacy lead accounts; users may still change their own password.
+Open **Admin dashboard → Access** to see permissions. Admins manage an explicit admin list: grant access to an existing account, create an admin account, or remove admin access. Everyone else is Non-admin by default; non-admins do not need a separate access entry. Non-admins can see their own account and permissions. The server rejects non-admin workspace writes, including requests from legacy lead accounts; users may still change their own password.
 
-Non-admins can drag names to reorder rows, drag day headers to reorder columns, and resize the table. These preferences are stored per account in the current browser and never change shared task data. Use **Reset my row and column order** in the more menu to restore the default view. Admin row reordering still updates shared order.
+Non-admins can drag names to reorder rows and resize the table. Day columns always stay in calendar order. These preferences are stored per account in the current browser and never change shared task data. Use **Reset my row order** in the View menu to restore the default order. Admin row reordering still updates shared order.
 
 ## Spreadsheet controls
 
@@ -83,13 +94,18 @@ For a verified local JSON snapshot, run `node scripts/import-snapshot.js /path/t
 ## Validation
 
 ```sh
-npm run check
-npm test
+pnpm check:api       # ruff lint and format
+pnpm test:api        # pytest: API, permissions, domain rules, Slack delivery
+pnpm check:platform  # TypeScript, ESLint, Prettier
+pnpm test:platform   # grid, resize and save-queue logic
+pnpm build:platform  # production build of the web app
 ```
 
-Tests cover quoted clipboard parsing, fill rectangles and scope checks, serialized saves and preserving newer drafts, permissions, sessions, atomic multi-cell changes, optimistic concurrency, audit redaction, password rotation, session revocation, last-admin protection, removed team-creation endpoints, cross-team ordering, calendar validation, task counting and automatic grouping. Tests need the Docker database running (`npm run db:up`): each test creates its own throwaway Postgres database and drops it afterwards. HTTP handlers run without opening a network port.
+Tests cover quoted clipboard parsing, fill rectangles and scope checks, serialized saves and preserving newer drafts, permissions, sessions, atomic multi-cell changes, optimistic concurrency, audit redaction, password rotation, session revocation, last-admin protection, removed team-creation endpoints, cross-team ordering, calendar validation, task counting and automatic grouping. API tests need the Docker database running (`pnpm db:up`): each test creates its own throwaway Postgres database and drops it afterwards. They call the FastAPI app in-process without opening a network port.
 
 ## Deployment status and remaining work
+
+The deployment setup (`infra/`, root `Dockerfile`) still describes the previous single Node.js server and has not been updated for the FastAPI + Next.js stack.
 
 This is an initial implementation, not a production-certified deployment. Local server binding is denied in the current execution sandbox; browser interactions and responsive rendering still need runtime verification. Computer-use inspection was also denied because OS permissions are not granted. The full employee import remains pending. Git initialization is also blocked by the workspace's `.git` write policy.
 
@@ -100,7 +116,7 @@ Before team rollout: add account recovery and disabling; add a reviewed import U
 Back up the local Docker database:
 
 ```sh
-npm run backup -- /absolute/path/to/new-backup.dump
+pnpm backup /absolute/path/to/new-backup.dump
 ```
 
 This runs `pg_dump` inside the database container, checks that the archive can be read with `pg_restore --list`, and refuses to overwrite an existing file. The backup contains employee data and session tokens, and is written with owner-only permissions. Restore with `pg_restore --clean --no-owner -d taskboard` into a stopped app's database. Deployed databases use RDS automated backups and snapshots instead.
@@ -112,8 +128,8 @@ Every committed assignment change queues a private Slack message for that person
 To enable delivery:
 
 1. Create/install a Slack app in the employees’ workspace with bot scopes `users:read.email`, `im:write`, and `chat:write` (include `users:read` if required by your app’s email-scope configuration). Reinstall the app after changing scopes.
-2. Set its Bot User OAuth Token as the server environment variable `SLACK_BOT_TOKEN`. Keep it in a secret manager or your local shell environment, never in source code or chat.
-3. Restart the server. Open **··· → Slack notifications** to see connection configuration, pending/sent/blocked/failed counts, and recent delivery statuses.
+2. Set its Bot User OAuth Token as `SLACK_BOT_TOKEN` in `backend/.env` (or the API's environment). Keep it in a secret manager or your local shell environment, never in source code or chat.
+3. Restart the API. Open **Admin dashboard → Activity** to see connection configuration, pending/sent/blocked/failed counts, and recent delivery statuses.
 4. Ensure each employee’s email exactly matches their Slack account email. Use the pencil beside a person’s name to correct it. For a blocked notification, correct the email or Slack configuration and click Retry. Retry uses the employee’s current email.
 
 The current environment has no Slack bot token, so live delivery has not been verified. Queued notifications remain in the database while Slack is unconfigured and are delivered once the server starts with a token. They include changes made before connection; the initial screenshot import is not broadcast.

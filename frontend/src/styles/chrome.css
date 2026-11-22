@@ -1,0 +1,104 @@
+/* Brand: black logo in light mode, white logo in dark mode. */
+.logo {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.logo-on-light {
+  display: none;
+}
+[data-theme="light"] .logo-on-light {
+  display: inline-block;
+}
+[data-theme="light"] .logo-on-dark {
+  display: none;
+}
+h1.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.side-brand {
+  align-items: center;
+}
+.login-banner {
+  margin: 18px 0 6px;
+}
+.login-banner img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: invert(1);
+  mix-blend-mode: lighten;
+}
+[data-theme="light"] .login-banner img {
+  filter: none;
+  mix-blend-mode: darken;
+}
+/* Link styled as a header button. */
+a.button:not(.primary) {
+  display: inline-block;
+  text-decoration: none;
+  color: inherit;
+  background: #1c1c1c;
+  border: 1px solid #313131;
+  border-radius: 5px;
+  padding: 7px 10px;
+  white-space: nowrap;
+  font-weight: 600;
+}
+a.button:not(.primary):hover {
+  background: #262626;
+}
+[data-theme="light"] a.button:not(.primary) {
+  background: #ffffff;
+  border-color: #d7d7d7;
+}
+[data-theme="light"] a.button:not(.primary):hover {
+  background: #f0f0f0;
+}
+/* Stat cards on Team members are buttons that filter the table. */
+button.stat {
+  display: block;
+  text-align: left;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+button.stat:hover {
+  border-color: #484848;
+}
+button.stat.active {
+  border-color: #8a8a8a;
+  background: #8a8a8a14;
+}
+[data-theme="light"] button.stat:hover {
+  border-color: #b7b7b7;
+}
+[data-theme="light"] button.stat.active {
+  border-color: #707070;
+  background: #f2f2f2;
+}
+/* One-time sign-in intro (white animation in dark mode, black in light mode). */
+.signin-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: #151515;
+  transition: opacity 0.4s ease;
+}
+.signin-loader img {
+  width: min(240px, 50vw);
+  height: auto;
+}
+.signin-loader.done {
+  opacity: 0;
+  pointer-events: none;
+}
+[data-theme="light"] .signin-loader {
+  background: #fafafa;
+}

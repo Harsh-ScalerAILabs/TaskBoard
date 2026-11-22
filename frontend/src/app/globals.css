@@ -1,0 +1,18 @@
+/* Tailwind's theme and utilities, without its preflight reset: the app's own
+   base styles below define every element's look, as before the port. */
+@import "tailwindcss/theme" layer(theme);
+@import "tailwindcss/utilities" layer(utilities);
+
+/* Stylesheets in their original cascade order. */
+@import "../styles/base.css";
+@import "../components/controls.css";
+@import "../features/sheet/sheet.css";
+@import "../features/admin/admin.css";
+@import "../styles/chrome.css";
+@import "../styles/theme.css";
+@import "../features/auth/login.css";
+@import "../features/sheet/tabs.css";
+@import "../components/date-picker.css";
+@import "../features/sheet/category.css";
+@import "../features/admin/admin-shell.css";
+@import "../features/admin/activity.css";

@@ -1,0 +1,38 @@
+/* Pinned category tabs and the edit-access modal. */
+.tab-pin {
+  display: inline-block;
+  vertical-align: -1px;
+  margin-right: 6px;
+  color: currentColor;
+  transform: rotate(0deg);
+}
+.context-menu hr {
+  border: 0;
+  border-top: 1px solid #34353d;
+  margin: 4px 2px;
+}
+[data-theme="light"] .context-menu hr {
+  border-top-color: #e1e1e8;
+}
+.access-current {
+  font-size: 12px;
+  color: #92939f;
+  margin: 0;
+}
+
+/* Brand is a home link: full reload to the All tab. */
+a.brand-link {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 6px;
+}
+a.brand-link:hover {
+  opacity: 0.8;
+}
+a.brand-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}

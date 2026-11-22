@@ -1,0 +1,63 @@
+/* Admin dashboard: same header as the weekly page, sections as top tabs. */
+.admin-badge {
+  margin-left: 4px;
+  padding: 3px 8px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+a.tab {
+  display: inline-block;
+  text-decoration: none;
+  font-size: 13px;
+}
+.admin-shell + main.sheet {
+  max-width: 1800px;
+  padding-top: 6px;
+}
+header.page-head {
+  height: auto;
+  padding: 22px 0 10px;
+}
+header.page-head h1 {
+  font-size: 20px;
+}
+#admin-return {
+  white-space: nowrap;
+}
+/* View options in the toolbar. */
+.view-menu > summary {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 12px;
+  border: 1px solid #303030;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.view-menu > summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  opacity: 0.7;
+}
+.view-menu > summary:hover {
+  background: #1c1c1c;
+}
+[data-theme="light"] .view-menu > summary {
+  border-color: #d6d6d6;
+}
+[data-theme="light"] .view-menu > summary:hover {
+  background: #f2f2f2;
+}
+.view-menu {
+  margin-right: 6px;
+}

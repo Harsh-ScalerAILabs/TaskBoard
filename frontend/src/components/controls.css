@@ -1,0 +1,95 @@
+.dropdown-trigger,
+.menu .dropdown-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border: 1px solid #313131;
+  background: #1c1c1c;
+  font-size: inherit;
+  min-width: 0;
+}
+.dropdown-trigger::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  margin: 0 3px 3px 8px;
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+.dropdown-trigger[aria-expanded="true"] {
+  border-color: #8b8b8b;
+  box-shadow: 0 0 0 2px #8b8b8b30;
+}
+.dropdown-list {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 5px;
+  box-sizing: border-box;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #242424;
+  color: #dedede;
+  border: 1px solid #434343;
+  border-radius: 7px;
+  box-shadow: 0 10px 30px #00000066;
+  font: inherit;
+}
+.dropdown-option {
+  position: relative;
+  padding: 9px 30px 9px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.dropdown-option:hover,
+.dropdown-option.active {
+  background: #363636;
+  color: #eeeeee;
+}
+.dropdown-option[aria-selected="true"]::after {
+  content: "✓";
+  position: absolute;
+  right: 10px;
+  color: #b2b2b2;
+}
+.dropdown-option[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+[data-theme="light"] .dropdown-trigger {
+  background: #ffffff;
+  color: #272727;
+  border-color: #d7d7d7;
+}
+[data-theme="light"] .dropdown-list {
+  background: #ffffff;
+  color: #272727;
+  border-color: #d7d7d7;
+  box-shadow: 0 10px 30px #23232325;
+}
+[data-theme="light"] .dropdown-option:hover,
+[data-theme="light"] .dropdown-option.active {
+  background: #ececec;
+  color: #414141;
+}
+[data-theme="light"] .dropdown-option[aria-selected="true"]::after {
+  color: #636363;
+}
+.people-results .people-option:hover {
+  background: #8a8a8a0c;
+}
+.people-results .people-option:has(input:checked) {
+  background: #8a8a8a26;
+  box-shadow: inset 3px 0 #8a8a8a;
+}
+.people-option input {
+  accent-color: #8a8a8a;
+}

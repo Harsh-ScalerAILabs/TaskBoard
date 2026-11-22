@@ -1,0 +1,105 @@
+/* Black and white theme: pure black / white surfaces, accents inverted instead of colored. */
+:root {
+  background: #000;
+  color: #ededed;
+}
+:root[data-theme="light"] {
+  background: #fff;
+  color: #111;
+}
+.sidebar,
+.person,
+th,
+.tab.tab-add {
+  background: #0a0a0a;
+}
+[data-theme="light"] .sidebar {
+  background: #f5f5f5;
+}
+[data-theme="light"] .person {
+  background: #fff;
+}
+[data-theme="light"] th {
+  background: #f5f5f5;
+}
+[data-theme="light"] .tab.tab-add {
+  background: #fff;
+}
+button.primary,
+.login a.google-signin {
+  background: #fff;
+  border-color: #fff;
+  color: #000;
+}
+button.primary:hover,
+.login a.google-signin:hover {
+  background: #d9d9d9;
+  border-color: #d9d9d9;
+}
+[data-theme="light"] button.primary,
+[data-theme="light"] .login a.google-signin {
+  background: #000;
+  border-color: #000;
+  color: #fff;
+}
+[data-theme="light"] button.primary:hover,
+[data-theme="light"] .login a.google-signin:hover {
+  background: #333;
+  border-color: #333;
+}
+:focus-visible {
+  outline-color: currentColor;
+}
+.tab.active {
+  color: #fff;
+  border-bottom-color: #fff;
+}
+[data-theme="light"] .tab.active {
+  color: #000;
+  border-bottom-color: #000;
+}
+.side-link.active {
+  background: #fff;
+  color: #000;
+}
+[data-theme="light"] .side-link.active {
+  background: #000;
+  color: #fff;
+}
+.calendar-grid .selected {
+  background: #fff;
+  color: #000;
+}
+[data-theme="light"] .calendar-grid .selected {
+  background: #000;
+  color: #fff;
+}
+.priority-toggle[aria-pressed="true"],
+.priority-mark {
+  color: #fff;
+}
+[data-theme="light"] .priority-toggle[aria-pressed="true"],
+[data-theme="light"] .priority-mark {
+  color: #000;
+}
+.priority-cell {
+  box-shadow: inset 3px 0 #fff;
+}
+[data-theme="light"] .priority-cell {
+  box-shadow: inset 3px 0 #000;
+  background: #f5f5f5;
+}
+button.stat.active {
+  border-color: #fff;
+}
+[data-theme="light"] button.stat.active {
+  border-color: #000;
+  background: #f5f5f5;
+}
+.error {
+  color: #fff;
+  font-weight: 650;
+}
+[data-theme="light"] .error {
+  color: #000;
+}

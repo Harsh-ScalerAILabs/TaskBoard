@@ -1,0 +1,142 @@
+/* Wide task columns scroll independently of the frozen names column. */
+.table-wrap {
+  --name-width: 220px;
+  max-width: 100%;
+  overflow: auto;
+  overscroll-behavior-x: contain;
+  isolation: isolate;
+}
+.table-wrap table {
+  width: calc(var(--name-width) + 1820px);
+  min-width: 100%;
+  table-layout: fixed;
+}
+.name-column {
+  width: var(--name-width);
+}
+.day-column {
+  width: 260px;
+}
+.table-wrap th:first-child {
+  width: var(--name-width);
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  box-shadow: 1px 0 #313131;
+}
+.table-wrap .person {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  box-shadow: 1px 0 #313131;
+}
+[data-theme="light"] .table-wrap th:first-child,
+[data-theme="light"] .table-wrap .person {
+  box-shadow: 1px 0 #dddddd;
+}
+@media (max-width: 650px) {
+  .table-wrap {
+    --name-width: 170px;
+  }
+}
+/* Spreadsheet resize edges. Width and height preferences are local to this browser. */
+.table-wrap table {
+  min-width: 0;
+}
+.table-wrap tbody td {
+  height: var(--row-height, 40px);
+}
+.table-wrap .cell input {
+  height: calc(var(--row-height, 40px) - 1px);
+}
+.column-resize {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 6;
+  background: transparent;
+}
+.row-resize {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 12px;
+  height: 5px;
+  cursor: row-resize;
+  touch-action: none;
+  z-index: 4;
+  background: transparent;
+}
+.person .row-resize {
+  right: 0;
+}
+.column-resize:hover,
+.column-resize:focus-visible,
+.row-resize:hover,
+.row-resize:focus-visible {
+  background: #8a8a8a80;
+  outline: none;
+}
+.resizing-column,
+.resizing-column * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+.resizing-row,
+.resizing-row * {
+  cursor: row-resize !important;
+  user-select: none !important;
+}
+.fill {
+  z-index: 5;
+}
+.table-wrap .priority-toggle,
+.table-wrap .priority-mark,
+.table-wrap .person-edit {
+  top: 50%;
+  transform: translateY(-50%);
+}
+.login a.google-signin {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+  background: #636363;
+  border: 1px solid #767676;
+  color: #ffffff;
+  border-radius: 5px;
+  padding: 9px 10px;
+  margin-top: 18px;
+}
+.login a.google-signin:hover {
+  background: #6f6f6f;
+}
+/* Header row: clearer borders, centered day labels. */
+.table-wrap th {
+  border-bottom: 1px solid #3f3f3f;
+  border-right: 1px solid #353535;
+}
+.table-wrap th:last-child {
+  border-right: 0;
+}
+.table-wrap th[data-day-column] {
+  text-align: center;
+}
+[data-theme="light"] .table-wrap th {
+  border-bottom-color: #c6c6c6;
+  border-right-color: #d4d4d4;
+}
+/* Days before a person joined: blank, darkened, locked. */
+.cell.before-join {
+  background: #0f0f0f;
+}
+.cell.before-join input {
+  cursor: not-allowed;
+}
+[data-theme="light"] .cell.before-join {
+  background: #e6e6e6;
+}
+/* Delete-category control beside the active tab. */

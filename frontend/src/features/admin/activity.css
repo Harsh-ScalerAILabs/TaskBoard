@@ -1,0 +1,690 @@
+/* Admin Activity timeline. */
+.act-toolbar {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.act-filter {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid #2a2a2a;
+  border-radius: 8px;
+  gap: 2px;
+}
+.act-filter button {
+  border: 0;
+  background: transparent;
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-weight: 600;
+  color: #8f8f8f;
+}
+.act-filter button:hover {
+  background: #1a1a1a;
+  color: #ededed;
+}
+.act-filter button[aria-selected="true"] {
+  background: #fff;
+  color: #000;
+}
+[data-theme="light"] .act-filter {
+  border-color: #dcdcdc;
+}
+[data-theme="light"] .act-filter button {
+  background: transparent;
+  color: #666;
+}
+[data-theme="light"] .act-filter button:hover {
+  background: #f0f0f0;
+  color: #111;
+}
+[data-theme="light"] .act-filter button[aria-selected="true"] {
+  background: #000;
+  color: #fff;
+}
+#activity-list {
+  max-width: 900px;
+}
+.act-day {
+  margin: 26px 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #7d7d7d;
+}
+.act-item {
+  display: flex;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid #1f1f1f;
+  animation: rise 0.35s ease both;
+}
+[data-theme="light"] .act-item {
+  border-color: #ececec;
+}
+.act-dot {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid #3a3a3a;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+[data-theme="light"] .act-dot {
+  border-color: #cfcfcf;
+}
+.act-body {
+  flex: 1;
+  min-width: 0;
+}
+.act-body p {
+  margin: 0;
+  line-height: 1.5;
+  color: inherit;
+}
+.act-change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 7px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #111;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+[data-theme="light"] .act-change {
+  background: #f5f5f5;
+}
+.act-change s {
+  color: #7d7d7d;
+}
+.act-change span {
+  color: #7d7d7d;
+}
+.act-change em {
+  font-style: normal;
+  color: #7d7d7d;
+}
+.act-prio {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.act-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: #8a8a8a;
+}
+.act-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border: 1px dashed #444;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #a8a8a8;
+  overflow-wrap: anywhere;
+}
+.act-chip.act-ok {
+  border-style: solid;
+  border-color: #ededed;
+  color: #ededed;
+}
+.act-chip.act-bad {
+  border-style: solid;
+  border-color: #ededed;
+  background: #ededed;
+  color: #000;
+}
+.act-chip.act-plain {
+  border-style: solid;
+  border-color: #2e2e2e;
+}
+[data-theme="light"] .act-chip {
+  border-color: #bdbdbd;
+  color: #666;
+}
+[data-theme="light"] .act-chip.act-ok {
+  border-color: #111;
+  color: #111;
+}
+[data-theme="light"] .act-chip.act-bad {
+  border-color: #111;
+  background: #111;
+  color: #fff;
+}
+[data-theme="light"] .act-chip.act-plain {
+  border-color: #dcdcdc;
+}
+.act-retry {
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 650;
+}
+@media (prefers-reduced-motion: reduce) {
+  .act-item {
+    animation: none;
+  }
+}
+.act-more {
+  max-width: 900px;
+  padding: 22px 0 40px;
+  text-align: center;
+  font-size: 12px;
+  color: #7d7d7d;
+}
+
+/* Activity summary: tinted glass cards. --tone is the card colour. */
+.stat.glass {
+  --tone: 150, 150, 150;
+  position: relative;
+  overflow: hidden;
+  padding: 16px 18px;
+  border: 1px solid rgba(var(--tone), 0.35);
+  border-radius: 14px;
+  background: linear-gradient(
+    135deg,
+    rgba(var(--tone), 0.26) 0%,
+    rgba(var(--tone), 0.08) 55%,
+    rgba(var(--tone), 0.03) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.03),
+    0 10px 30px -12px rgba(var(--tone), 0.45);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+}
+.stat.glass::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 55%;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.1),
+    rgba(255, 255, 255, 0)
+  );
+  pointer-events: none;
+}
+.stat.glass::after {
+  content: "";
+  position: absolute;
+  width: 140px;
+  height: 140px;
+  right: -40px;
+  top: -60px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(var(--tone), 0.45),
+    rgba(var(--tone), 0) 70%
+  );
+  filter: blur(6px);
+  pointer-events: none;
+}
+.stat.glass strong {
+  position: relative;
+  color: rgb(var(--tone));
+}
+.stat.glass span {
+  position: relative;
+  color: rgba(var(--tone), 0.85);
+}
+.glass-grey {
+  --tone: 160, 160, 160 !important;
+}
+.glass-green {
+  --tone: 52, 211, 123 !important;
+}
+.glass-blue {
+  --tone: 96, 165, 250 !important;
+}
+.glass-red {
+  --tone: 248, 113, 113 !important;
+}
+[data-theme="light"] .stat.glass {
+  background: linear-gradient(
+    135deg,
+    rgba(var(--tone), 0.22) 0%,
+    rgba(var(--tone), 0.08) 60%,
+    rgba(255, 255, 255, 0.6) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 10px 28px -14px rgba(var(--tone), 0.6);
+}
+[data-theme="light"] .stat.glass strong {
+  color: rgb(var(--tone));
+  filter: brightness(0.7);
+}
+[data-theme="light"] .stat.glass span {
+  color: rgb(var(--tone));
+  filter: brightness(0.6);
+}
+[data-theme="light"] .glass-grey {
+  --tone: 110, 110, 110 !important;
+}
+
+/* Activity empty state. */
+.act-empty {
+  max-width: 900px;
+  margin: 18px 0 40px;
+  padding: 56px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  border: 1px dashed #2a2a2a;
+  border-radius: 16px;
+  background: radial-gradient(ellipse at 50% 0%, #ffffff0d, transparent 65%);
+  animation: rise 0.4s ease both;
+}
+.act-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  margin-bottom: 18px;
+  border: 1px solid #333;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #1c1c1c, #0d0d0d);
+  box-shadow:
+    inset 0 1px 0 #ffffff14,
+    0 10px 30px -10px #000;
+}
+.act-empty h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: -0.2px;
+}
+.act-empty p {
+  margin: 8px 0 0;
+  max-width: 440px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #8f8f8f;
+}
+.act-empty-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+}
+.act-empty-actions .button,
+.act-empty-actions button {
+  padding: 8px 14px;
+  font-weight: 650;
+}
+[data-theme="light"] .act-empty {
+  border-color: #dcdcdc;
+  background: radial-gradient(ellipse at 50% 0%, #0000000a, transparent 65%);
+}
+[data-theme="light"] .act-empty-icon {
+  border-color: #dcdcdc;
+  background: linear-gradient(180deg, #fff, #f2f2f2);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 10px 24px -12px #0003;
+}
+[data-theme="light"] .act-empty p {
+  color: #666;
+}
+@media (prefers-reduced-motion: reduce) {
+  .act-empty {
+    animation: none;
+  }
+}
+.glass-purple {
+  --tone: 167, 139, 250 !important;
+}
+.glass-amber {
+  --tone: 251, 191, 36 !important;
+}
+.glass-teal {
+  --tone: 45, 212, 191 !important;
+}
+.glass-pink {
+  --tone: 244, 114, 182 !important;
+}
+.glass-orange {
+  --tone: 251, 146, 60 !important;
+}
+/* Team members cards are filter buttons: hover lifts, the active one glows. */
+button.stat.glass {
+  text-align: left;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+button.stat.glass:hover {
+  transform: translateY(-2px);
+  border-color: rgba(var(--tone), 0.6);
+}
+button.stat.glass.active {
+  border-color: rgba(var(--tone), 0.95);
+  background: linear-gradient(
+    135deg,
+    rgba(var(--tone), 0.38) 0%,
+    rgba(var(--tone), 0.14) 60%,
+    rgba(var(--tone), 0.05) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 0 0 1px rgba(var(--tone), 0.5),
+    0 12px 34px -10px rgba(var(--tone), 0.7);
+}
+[data-theme="light"] button.stat.glass:hover {
+  border-color: rgba(var(--tone), 0.6);
+}
+[data-theme="light"] button.stat.glass.active {
+  border-color: rgba(var(--tone), 0.9);
+  background: linear-gradient(
+    135deg,
+    rgba(var(--tone), 0.32) 0%,
+    rgba(var(--tone), 0.12) 60%,
+    rgba(255, 255, 255, 0.6) 100%
+  );
+}
+@media (prefers-reduced-motion: reduce) {
+  button.stat.glass {
+    transition: none;
+  }
+  button.stat.glass:hover {
+    transform: none;
+  }
+}
+/* Empty state sits in the middle of the page, not in the left list column. */
+#activity-list:has(.act-empty) {
+  max-width: none;
+}
+.act-empty {
+  max-width: 760px;
+  margin: 48px auto 56px;
+}
+
+/* (i) status button on summary cards and its popover. */
+.stat-wrap {
+  position: relative;
+  display: grid;
+}
+.stat-wrap > .stat {
+  height: 100%;
+  padding-right: 40px;
+}
+.stat-info {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid #ffffff38;
+  background: #ffffff12;
+  color: #e8e8e8;
+  font:
+    italic 700 12px/1 Georgia,
+    "Times New Roman",
+    serif;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  transition:
+    background-color 0.15s ease,
+    transform 0.15s ease;
+}
+.stat-info:hover {
+  background: #ffffff26;
+  transform: scale(1.08);
+}
+.stat-info::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 2px solid #000;
+  display: none;
+}
+.stat-info-warn::after {
+  display: block;
+  background: #fbbf24;
+}
+.stat-info-bad::after {
+  display: block;
+  background: #f87171;
+  animation: tip-pulse 1.8s ease-in-out infinite;
+}
+@keyframes tip-pulse {
+  50% {
+    box-shadow: 0 0 0 4px #f8717140;
+  }
+}
+[data-theme="light"] .stat-info {
+  border-color: #0000002e;
+  background: #ffffffb3;
+  color: #333;
+}
+[data-theme="light"] .stat-info:hover {
+  background: #fff;
+}
+[data-theme="light"] .stat-info::after {
+  border-color: #fff;
+}
+.stat-tip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid #2c2c2c;
+  border-radius: 12px;
+  background: #0d0d0dee;
+  color: #e6e6e6;
+  box-shadow: 0 18px 44px #000b;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  font-size: 12.5px;
+  line-height: 1.55;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease,
+    overlay 0.15s allow-discrete,
+    display 0.15s allow-discrete;
+}
+.stat-tip:popover-open {
+  opacity: 1;
+  transform: none;
+}
+@starting-style {
+  .stat-tip:popover-open {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.tip-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 750;
+  margin-bottom: 4px;
+}
+.tip-head span {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.tip-ok span {
+  background: #34d37b26;
+  color: #34d37b;
+}
+.tip-warn span {
+  background: #fbbf2426;
+  color: #fbbf24;
+}
+.tip-bad span {
+  background: #f8717126;
+  color: #f87171;
+}
+.stat-tip p {
+  margin: 6px 0 0;
+  color: #a8a8a8;
+}
+.stat-tip b {
+  color: #f0f0f0;
+}
+[data-theme="light"] .stat-tip {
+  background: #ffffffee;
+  color: #111;
+  border-color: #e0e0e0;
+  box-shadow: 0 18px 44px #0000002a;
+}
+[data-theme="light"] .stat-tip p {
+  color: #555;
+}
+[data-theme="light"] .stat-tip b {
+  color: #111;
+}
+[data-theme="light"] .tip-ok span {
+  color: #148a4a;
+}
+[data-theme="light"] .tip-warn span {
+  color: #a16207;
+}
+[data-theme="light"] .tip-bad span {
+  color: #c0392b;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stat-tip,
+  .stat-info {
+    transition: none;
+  }
+  .stat-info-bad::after {
+    animation: none;
+  }
+}
+
+/* Access page role cards: a light tint per role (violet = Admin, teal = Non-admin). */
+.access-roles section:nth-child(1) {
+  background: #8b82d814;
+  border-color: #8b82d84d;
+}
+.access-roles section:nth-child(1) h3 {
+  color: #b9b2f0;
+}
+.access-roles section:nth-child(2) {
+  background: #4fb3a612;
+  border-color: #4fb3a647;
+}
+.access-roles section:nth-child(2) h3 {
+  color: #86d3c7;
+}
+[data-theme="light"] .access-roles section:nth-child(1) {
+  background: #f6f4ff;
+  border-color: #d9d3fa;
+}
+[data-theme="light"] .access-roles section:nth-child(1) h3 {
+  color: #4f43a8;
+}
+[data-theme="light"] .access-roles section:nth-child(2) {
+  background: #f0faf8;
+  border-color: #c4e8e1;
+}
+[data-theme="light"] .access-roles section:nth-child(2) h3 {
+  color: #1f6f63;
+}
+
+/* Stat cards (Team members, Activity): flat tint like the Access role cards. One soft
+   tone fill, a thin tone border, the number in the tone and the label muted. No glass. */
+.stat.glass {
+  padding: 14px 16px;
+  border-radius: 8px;
+  border: 1px solid rgba(var(--tone), 0.3);
+  background: rgba(var(--tone), 0.08);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.stat.glass::before,
+.stat.glass::after {
+  content: none;
+  display: none;
+}
+.stat.glass strong {
+  color: color-mix(in srgb, rgb(var(--tone)) 75%, #fff);
+  filter: none;
+}
+.stat.glass span {
+  color: #989898;
+  filter: none;
+}
+[data-theme="light"] .stat.glass {
+  background: rgba(var(--tone), 0.07);
+  border-color: rgba(var(--tone), 0.32);
+  box-shadow: none;
+}
+[data-theme="light"] .stat.glass strong {
+  color: color-mix(in srgb, rgb(var(--tone)) 62%, #000);
+  filter: none;
+}
+[data-theme="light"] .stat.glass span {
+  color: #717171;
+  filter: none;
+}
+button.stat.glass {
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+button.stat.glass:hover {
+  transform: none;
+  border-color: rgba(var(--tone), 0.55);
+  box-shadow: none;
+}
+button.stat.glass.active {
+  background: rgba(var(--tone), 0.16);
+  border-color: rgba(var(--tone), 0.8);
+  box-shadow: none;
+}
+[data-theme="light"] button.stat.glass:hover {
+  border-color: rgba(var(--tone), 0.55);
+}
+[data-theme="light"] button.stat.glass.active {
+  background: rgba(var(--tone), 0.13);
+  border-color: rgba(var(--tone), 0.75);
+  box-shadow: none;
+}
+
+/* Instant theme switch (see switchTheme in theme-toggle.tsx): nothing transitions while the theme flips. */
+html.theme-switching,
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+  animation-duration: 0s !important;
+}

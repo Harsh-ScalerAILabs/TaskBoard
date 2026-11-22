@@ -1,0 +1,75 @@
+/* Right-click menu on category tabs. */
+.context-menu {
+  position: fixed;
+  z-index: 50;
+  min-width: 170px;
+  padding: 5px;
+  border: 1px solid #36373f;
+  background: #202126;
+  border-radius: 7px;
+  box-shadow: 0 10px 25px #0006;
+  display: grid;
+}
+.context-menu button {
+  border: 0;
+  background: none;
+  text-align: left;
+  font-size: 12px;
+  padding: 8px 10px;
+  border-radius: 5px;
+}
+.context-menu button:hover,
+.context-menu button:focus-visible {
+  background: #2c2d35;
+  outline: none;
+}
+.context-menu .danger {
+  color: #ec9a9a;
+}
+[data-theme="light"] .context-menu {
+  background: #fff;
+  border-color: #d6d7df;
+  box-shadow: 0 8px 25px #24203820;
+}
+[data-theme="light"] .context-menu button {
+  background: transparent;
+  color: #252630;
+}
+[data-theme="light"] .context-menu button:hover,
+[data-theme="light"] .context-menu button:focus-visible {
+  background: #fbe5e7;
+}
+[data-theme="light"] .context-menu .danger {
+  color: #b02e3a;
+}
+/* Draggable category tabs. */
+.tabs [data-section]:not([data-section="All teams"]) {
+  position: relative;
+}
+body.dragging-tab,
+body.dragging-tab * {
+  user-select: none;
+}
+.tab.tab-dragging {
+  opacity: 0.45;
+}
+.tab.drop-before::before,
+.tab.drop-after::after {
+  content: "";
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  border-radius: 1px;
+  background: #8b82d8;
+}
+.tab.drop-before::before {
+  left: -12px;
+}
+.tab.drop-after::after {
+  right: -12px;
+}
+[data-theme="light"] .tab.drop-before::before,
+[data-theme="light"] .tab.drop-after::after {
+  background: #7366c7;
+}

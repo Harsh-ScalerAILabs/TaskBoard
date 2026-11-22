@@ -1,0 +1,342 @@
+/* Sign-in page: product summary and sign-in panel split by a tilted, animated edge. */
+.login-page {
+  --intro-bg: #fff;
+  --intro-fg: #000;
+  --intro-muted: #555;
+  --panel-bg: #000;
+  --panel-fg: #ededed;
+  --panel-muted: #9a9a9a;
+  --edge: #7a7a7a;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  min-height: 100dvh;
+  background: var(--panel-bg);
+  overflow: hidden;
+  position: relative;
+}
+[data-theme="light"] .login-page {
+  --intro-bg: #000;
+  --intro-fg: #fff;
+  --intro-muted: #a6a6a6;
+  --panel-bg: #fff;
+  --panel-fg: #111;
+  --panel-muted: #666;
+  --edge: #9a9a9a;
+}
+.login-intro {
+  grid-area: 1/1;
+}
+.login-panel {
+  grid-area: 1/2;
+}
+.login-intro {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 64px 22% 64px clamp(32px, 6vw, 96px);
+  background: var(--intro-bg);
+  color: var(--intro-fg);
+  clip-path: polygon(0 0, 95% 0, 79% 100%, 0 100%);
+  animation: intro-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.login-intro::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(currentColor 1px, transparent 1px);
+  background-size: 22px 22px;
+  opacity: 0.07;
+  animation: dots-drift 40s linear infinite;
+}
+.login-intro-logo {
+  width: 200px;
+  max-width: 100%;
+  height: auto;
+  margin-bottom: 44px;
+}
+[data-theme="light"] .login-intro-logo {
+  filter: invert(1);
+}
+.login-eyebrow {
+  margin: 0 0 14px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--intro-muted);
+}
+.login-intro h2 {
+  margin: 0;
+  font-size: clamp(28px, 3.4vw, 44px);
+  line-height: 1.1;
+  letter-spacing: -0.8px;
+  font-weight: 780;
+  max-width: 460px;
+  text-wrap: balance;
+}
+.login-lede {
+  margin: 16px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--intro-muted);
+}
+.login-features {
+  list-style: none;
+  margin: 40px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px 28px;
+  max-width: 440px;
+}
+.login-features li {
+  position: relative;
+  padding-top: 12px;
+}
+.login-features li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 1px;
+  width: 100%;
+  background: currentColor;
+  transform-origin: left;
+  animation: line-grow 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: inherit;
+}
+.login-features strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+}
+.login-features span {
+  display: block;
+  margin-top: 4px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--intro-muted);
+  font-weight: 450;
+}
+.login-intro > *,
+.login-features li {
+  animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.login-intro > :nth-child(1) {
+  animation-delay: 0.25s;
+}
+.login-intro > :nth-child(2) {
+  animation-delay: 0.35s;
+}
+.login-intro > :nth-child(3) {
+  animation-delay: 0.42s;
+}
+.login-intro > :nth-child(4) {
+  animation-delay: 0.5s;
+}
+.login-features li:nth-child(1) {
+  animation-delay: 0.6s;
+}
+.login-features li:nth-child(2) {
+  animation-delay: 0.68s;
+}
+.login-features li:nth-child(3) {
+  animation-delay: 0.76s;
+}
+.login-features li:nth-child(4) {
+  animation-delay: 0.84s;
+}
+.login-panel {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 32px;
+  color: var(--panel-fg);
+}
+.login-panel .login {
+  margin: auto;
+  width: 100%;
+  max-width: 340px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  animation: rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.45s both;
+}
+.login-panel .login h1 {
+  font-size: 28px;
+  letter-spacing: -0.5px;
+  color: inherit;
+}
+.login-panel .login p {
+  color: var(--panel-muted);
+  line-height: 1.55;
+}
+.login a.google-signin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 11px 14px;
+  margin-top: 24px;
+  font-weight: 650;
+  transition:
+    transform 0.2s ease,
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.login a.google-signin:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px #ffffff26;
+}
+[data-theme="light"] .login a.google-signin:hover {
+  box-shadow: 0 8px 24px #0000002e;
+}
+.login a.google-signin svg {
+  transition: transform 0.5s ease;
+}
+.login a.google-signin:hover svg {
+  transform: rotate(360deg);
+}
+.login .error:empty {
+  display: none;
+}
+.login-note {
+  font-size: 11.5px;
+  margin-top: 20px;
+}
+@keyframes intro-in {
+  from {
+    clip-path: polygon(0 0, 0 0, 0 100%, 0 100%);
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes line-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes dots-drift {
+  to {
+    background-position: 220px 220px;
+  }
+}
+@media (max-width: 820px) {
+  .login-page {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+  .login-panel {
+    grid-area: 1/1;
+    padding: 16px 16px 72px;
+  }
+  .login-panel .login {
+    margin: 28px auto 0;
+  }
+  .login-intro {
+    grid-area: 2/1;
+  }
+  .login-intro {
+    padding: 72px 16px 48px;
+    clip-path: polygon(0 36px, 100% 0, 100% 100%, 0 100%);
+  }
+  @keyframes intro-in {
+    from {
+      clip-path: polygon(0 100%, 100% 100%, 100% 100%, 0 100%);
+    }
+  }
+  .login-intro-logo {
+    width: 160px;
+    margin-bottom: 28px;
+  }
+}
+/* Seam: short chunks on parallel lanes along the tilted edge. Each chunk drifts up or down; app.js randomizes length, range, speed and direction. */
+.seam {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  --t: 50.8%;
+  --b: 42.26%;
+}
+.seam i {
+  --o: 0px;
+  --w: 1.5px;
+  --a: 1;
+  --len: 60px;
+  --from: 0%;
+  --to: 100%;
+  --dur: 4s;
+  --delay: 0s;
+  --fade: 0.5s;
+  position: absolute;
+  inset: 0;
+  opacity: var(--a);
+  background: linear-gradient(var(--intro-bg), var(--intro-bg)) no-repeat;
+  background-size: 100% var(--len);
+  background-position: 0 var(--from);
+  clip-path: polygon(
+    calc(var(--t) + var(--o)) 0,
+    calc(var(--t) + var(--o) + var(--w)) 0,
+    calc(var(--b) + var(--o) + var(--w)) 100%,
+    calc(var(--b) + var(--o)) 100%
+  );
+  animation:
+    chunk-move var(--dur) ease-in-out var(--delay) infinite alternate,
+    chunk-fade 0.6s ease var(--fade) both;
+}
+@keyframes chunk-move {
+  from {
+    background-position: 0 var(--from);
+  }
+  to {
+    background-position: 0 var(--to);
+  }
+}
+@keyframes chunk-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (max-width: 820px) {
+  .seam {
+    position: relative;
+    grid-area: 2/1;
+    align-self: start;
+    height: 120px;
+    margin-top: -80px;
+  }
+  .seam i {
+    background-size: var(--len) 100%;
+    background-position: var(--from) 0;
+    clip-path: polygon(
+      0 calc(116px - var(--o)),
+      0 calc(116px - var(--o) - var(--w)),
+      100% calc(80px - var(--o) - var(--w)),
+      100% calc(80px - var(--o))
+    );
+  }
+  @keyframes chunk-move {
+    from {
+      background-position: var(--from) 0;
+    }
+    to {
+      background-position: var(--to) 0;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-page *,
+  .login-page *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}

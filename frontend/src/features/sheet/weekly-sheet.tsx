@@ -1,0 +1,226 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef } from "react";
+import { Logo } from "@/components/brand";
+import { Calendar, type CalendarHandle } from "@/components/date-picker";
+import { Select } from "@/components/select";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { useMenuDismiss } from "@/components/use-menu-dismiss";
+import { drafts, load, mutate, signOut, useSaveStatus } from "@/lib/mutations";
+import type { WorkspaceState } from "@/lib/types";
+import { useWorkspace } from "@/lib/workspace";
+import { CategoryTabs } from "./category-tabs";
+import { exportCsv } from "./export-csv";
+import { openPasswordForm } from "./forms";
+import { weekOf } from "./grid";
+import { SheetTable } from "./sheet-table";
+import {
+  dateAt,
+  days,
+  saveViewLayout,
+  setView,
+  useView,
+  visibleRows,
+  type Sort,
+} from "./view-state";
+
+const shortDate = (d: string) =>
+  new Date(d + "T12:00:00").toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+
+export function WeeklySheet({ initial }: { initial: WorkspaceState }) {
+  const state = useWorkspace(initial);
+  const view = useView();
+  const admin = state.user.role === "admin";
+  const rows = visibleRows(state, view),
+    dates = days(state, view.week);
+  const pickDate = useRef<HTMLButtonElement>(null);
+  const calendar = useRef<CalendarHandle>(null);
+  useMenuDismiss();
+  // Signed in: a sign-in error left in the address (from a stale attempt in
+  // another tab) no longer applies, so drop it.
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (!params.has("auth_error")) return;
+    params.delete("auth_error");
+    history.replaceState(
+      history.state,
+      "",
+      location.pathname + (params.size ? "?" + params : "") + location.hash,
+    );
+  }, []);
+
+  return (
+    <main className="sheet">
+      <header>
+        <h1 className="brand">
+          {/* A full reload back to the All tab. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a className="brand-link" href="/" title="Reload TaskBoard">
+            <Logo />
+            <span>TaskBoard</span>
+          </a>
+        </h1>
+        <span className="spacer"></span>
+        <ThemeToggle />
+        {admin && (
+          <Link className="button" id="admin-dashboard" href="/admin">
+            Admin dashboard
+          </Link>
+        )}
+        {!admin && state.passwordLogin && (
+          <details className="more">
+            <summary aria-label="Account">···</summary>
+            <div className="menu">
+              <button id="password" onClick={openPasswordForm}>
+                Change password
+              </button>
+            </div>
+          </details>
+        )}
+        {/* Always visible, top right, for every account. */}
+        <button id="logout" type="button" onClick={signOut}>
+          Sign out
+        </button>
+      </header>
+      <CategoryTabs state={state} section={view.section} />
+      <div className="toolbar">
+        <input
+          className="search"
+          id="search"
+          placeholder="Search…"
+          aria-label="Search people or tasks"
+          value={view.query}
+          onChange={(e) => setView({ query: e.target.value })}
+        />
+        <span className="spacer"></span>
+        <details className="more view-menu">
+          <summary aria-label="View options">View</summary>
+          <div className="menu">
+            <label>
+              Sort
+              <Select
+                id="sort"
+                label="Sort"
+                value={view.sort}
+                onChange={(v) => setView({ sort: v as Sort })}
+                options={[
+                  { value: "manual", label: "Manual order" },
+                  { value: "az", label: "Name A–Z" },
+                  { value: "load", label: "Most tasks" },
+                ]}
+              />
+            </label>
+            {admin && (
+              <label className="toggle">
+                <input
+                  id="auto-group"
+                  type="checkbox"
+                  checked={view.autoGroup}
+                  onChange={(e) => setView({ autoGroup: e.target.checked })}
+                />{" "}
+                Group matching tasks
+              </label>
+            )}
+            <button
+              id="reset-layout"
+              onClick={() =>
+                saveViewLayout(state.user.id, {
+                  rows: [],
+                  columns: [0, 1, 2, 3, 4, 5, 6],
+                })
+              }
+            >
+              Reset my row order
+            </button>
+            <button
+              id="export"
+              onClick={() => exportCsv(state, rows, dates, view.week)}
+            >
+              Export CSV
+            </button>
+            <button id="refresh" onClick={() => load()}>
+              Refresh
+            </button>
+          </div>
+        </details>
+        <div className="week">
+          <button
+            id="previous"
+            aria-label="Previous week"
+            onClick={() => setView({ week: dateAt(view.week, -7) })}
+          >
+            ‹
+          </button>
+          <button
+            id="pick-date"
+            ref={pickDate}
+            aria-label="Choose week from calendar"
+            onClick={() => calendar.current?.toggle()}
+          >
+            {shortDate(view.week)} – {shortDate(dateAt(view.week, 6))}
+          </button>
+          <button
+            id="next"
+            aria-label="Next week"
+            onClick={() => setView({ week: dateAt(view.week, 7) })}
+          >
+            ›
+          </button>
+        </div>
+        <Calendar
+          mode="week"
+          trigger={pickDate}
+          handle={calendar}
+          value={view.week}
+          onPick={(day) => day && setView({ week: weekOf(day) })}
+          onOpenChange={(open) =>
+            pickDate.current?.setAttribute("aria-expanded", String(open))
+          }
+        />
+      </div>
+      <SheetTable
+        state={state}
+        rows={rows}
+        dates={dates}
+        sort={view.sort}
+        query={view.query}
+        autoGroup={view.autoGroup}
+      />
+      <SaveFooter autoGroup={view.autoGroup} />
+    </main>
+  );
+}
+
+function SaveFooter({ autoGroup }: { autoGroup: boolean }) {
+  const { pending, unsaved } = useSaveStatus();
+  const status = pending
+    ? `Saving ${pending} change${pending === 1 ? "" : "s"}…`
+    : unsaved
+      ? `${unsaved} unsaved cell${unsaved === 1 ? "" : "s"}`
+      : "All changes saved";
+  return (
+    <footer>
+      <span id="save-status" role="status">
+        {status}
+      </span>
+      <button
+        id="retry-drafts"
+        hidden={!unsaved || pending > 0}
+        onClick={() => {
+          const cells = [...drafts].map(([key, value]) => {
+            const [id, day] = key.split(":");
+            return { memberId: Number(id), day, value };
+          });
+          if (cells.length) mutate("cells", { cells, autoGroup });
+        }}
+      >
+        Save unsaved cells
+      </button>
+      <span className="spacer"></span>
+    </footer>
+  );
+}

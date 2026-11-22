@@ -1,22 +1,20 @@
 {
   "name": "taskboard",
-  "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": {
-    "node": ">=24"
-  },
   "scripts": {
-    "start": "node --env-file-if-exists=.env src/server.js",
-    "dev": "node --env-file-if-exists=.env --watch src/server.js",
-    "test": "node --test --test-concurrency=1 tests/*.test.js",
-    "check": "node --check src/server.js && node --check src/db.js && node --check src/domain.js && node --check public/app.js && node --check public/grid.js && node --check public/save-queue.js && node --check scripts/import-snapshot.js && node --check scripts/backup.js && node --check scripts/migrate-from-sqlite.js && node --check src/slack.js && node --check public/resize.js && node --check public/dropdown.js && node --check public/datepicker.js",
-    "backup": "node scripts/backup.js",
-    "db:up": "docker compose up -d --wait",
+    "dev": "pnpm --stream --workspace-concurrency=2 run \"/^dev:(api|platform)$/\"",
+    "dev:api": "uv run --directory backend uvicorn app.main:app --reload --host 127.0.0.1 --port 8102",
+    "dev:platform": "pnpm --dir frontend install && pnpm --dir frontend dev",
+    "db:up": "docker compose up -d --wait db",
     "db:down": "docker compose down",
-    "db:migrate-sqlite": "node --env-file-if-exists=.env scripts/migrate-from-sqlite.js"
-  },
-  "dependencies": {
-    "pg": "8.23.1"
+    "db:migrate": "uv run --directory backend alembic upgrade head",
+    "check:api": "uv run --directory backend ruff check . && uv run --directory backend ruff format --check .",
+    "test:api": "uv run --directory backend pytest",
+    "build:platform": "pnpm --dir frontend build",
+    "check:platform": "pnpm --dir frontend typecheck && pnpm --dir frontend lint && pnpm --dir frontend format:check",
+    "test:platform": "pnpm --dir frontend test",
+    "backup": "node scripts/backup.js",
+    "kill": "node scripts/kill-dev.mjs"
   }
 }
