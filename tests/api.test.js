@@ -217,7 +217,7 @@ test('authentication, role boundaries, atomic edits, conflict detection and audi
  assert.match(errorOf(await signInAs({email:'x@evil.com',hd:'scalerailabs.com'})),/Only @scalerailabs\.com/);
  assert.match(errorOf(await signInAs({email:'x@scalerailabs.com',hd:'scalerailabs.com',aud:'someone-else'})),/Invalid Google sign-in/);
  const ok=await signInAs({email:'New.Person@scalerailabs.com',hd:'scalerailabs.com',name:'New Person'});
- assert.equal(ok.status,302);assert.equal(ok.headers.location,'/');
+ assert.equal(ok.status,302);assert.equal(ok.headers.location,'/?signed_in=1');
  const googleSession=[].concat(ok.headers['set-cookie']).find(c=>c.startsWith('session=')).split(';')[0];
  const me=(await request('state',null,googleSession)).data.user;
  assert.equal(me.email,'new.person@scalerailabs.com');assert.equal(me.role,'viewer');
@@ -243,6 +243,54 @@ test('authentication, role boundaries, atomic edits, conflict detection and audi
  assert.equal((await write('designations',{op:'remove',id:mts1})).status,200);
  st=(await request('state',null,admin)).data;
  assert.equal(st.members.find(m=>m.id===late.id).designationId,null);assert.ok(st.designations.some(d=>d.name==='MTS 3'));
+ // Category tabs: admins reorder them for everyone; the order must be a permutation of the current categories.
+ {const before=(await request('state',null,admin)).data.sections,reversed=[...before].reverse();
+  assert.equal((await write('category-order',{sections:reversed})).status,200);
+  assert.deepEqual((await request('state',null,admin)).data.sections,reversed);
+  assert.equal((await write('category-order',{sections:reversed.slice(1)})).status,400);
+  assert.equal((await write('category-order',{sections:[...reversed.slice(1),'Nope']})).status,400);
+  assert.equal((await write('category-order',{sections:before},googleSession)).status,403);
+  assert.equal((await write('category-order',{sections:before})).status,200);}
+ // Category menu: rename, pin and per-category edit access.
+ {const st0=(await request('state',null,admin)).data,alice=st0.members[0],bob=st0.members.find(m=>m.section!==alice.section);
+  const devs=alice.section,other=bob.section;assert.notEqual(devs,other);
+  const aliceCell={memberId:alice.id,day:'2026-12-01',value:'Editor task'},bobCell={memberId:bob.id,day:'2026-12-01',value:'Nope'};
+  assert.equal((await write('cells',{cells:[aliceCell]},viewer)).status,403);
+  assert.equal((await write('categories/editors',{name:devs,emails:['Viewer@Example.test']},viewer)).status,403);
+  assert.equal((await write('categories/editors',{name:devs,emails:['not-an-email']})).status,400);
+  assert.equal((await write('categories/editors',{name:devs,emails:['Viewer@Example.test']})).status,200);
+  assert.deepEqual((await request('state',null,admin)).data.categoryEditors[devs],['viewer@example.test']);
+  const viewerState=(await request('state',null,viewer)).data;assert.deepEqual(viewerState.editableSections,[devs]);assert.equal(viewerState.categoryEditors,undefined);
+  assert.equal((await write('cells',{cells:[aliceCell]},viewer)).status,200);
+  assert.equal((await write('cells',{cells:[bobCell]},viewer)).status,403);
+  assert.equal((await write('cells',{cells:[aliceCell,bobCell]},viewer)).status,403);
+  assert.equal((await write('member-format',{id:alice.id,bold:true},viewer)).status,200);
+  assert.equal((await write('member-format',{id:bob.id,bold:true},viewer)).status,403);
+  assert.equal((await write('member',{id:alice.id,name:'Renamed by editor',teamId:alice.teamId},viewer)).status,403);
+  assert.equal((await write('categories/pin',{name:other,pinned:true},viewer)).status,403);
+  assert.equal((await write('categories/pin',{name:other,pinned:true})).status,200);
+  let st1=(await request('state',null,admin)).data;assert.equal(st1.sections[0],other);assert.deepEqual(st1.pinnedSections,[other]);
+  assert.equal((await write('categories/pin',{name:other,pinned:false})).status,200);
+  assert.equal((await write('categories/rename',{name:devs,newName:other.toUpperCase()})).status,409);
+  assert.equal((await write('categories/rename',{name:devs,newName:'All'})).status,400);
+  assert.equal((await write('categories/rename',{name:devs,newName:'Developers'},viewer)).status,403);
+  assert.equal((await write('categories/rename',{name:devs,newName:'Developers'})).status,200);
+  st1=(await request('state',null,admin)).data;assert.ok(st1.sections.includes('Developers')&&!st1.sections.includes(devs));assert.deepEqual(st1.categoryEditors.Developers,['viewer@example.test']);
+  assert.equal((await write('cells',{cells:[aliceCell]},viewer)).status,200);
+  assert.equal((await write('categories/rename',{name:'Developers',newName:devs})).status,200);
+  assert.equal((await write('categories/editors',{name:devs,emails:[]})).status,200);
+  assert.equal((await write('cells',{cells:[aliceCell]},viewer)).status,403);}
+ // Employment types are workspace data: seeded defaults, then add, rename and remove.
+ assert.deepEqual(st.employmentTypes.map(t=>t.key),['full_time','intern','contract']);
+ assert.equal((await write('employment-types',{op:'add',name:'full-TIME'})).status,409);
+ assert.equal((await write('employment-types',{op:'add',name:'Part-time'})).status,200);
+ st=(await request('state',null,admin)).data;const partTime=st.employmentTypes.find(t=>t.name==='Part-time');assert.equal(partTime.key,'part_time');
+ assert.equal((await write('member-profile',{id:late.id,designationId:null,employmentType:'part_time'})).status,200);
+ assert.equal((await write('employment-types',{op:'rename',key:'part_time',name:'Part time'})).status,200);
+ assert.equal((await write('employment-types',{op:'add',name:'Freelance'},googleSession)).status,403);
+ assert.equal((await write('employment-types',{op:'remove',key:'part_time'})).status,200);
+ st=(await request('state',null,admin)).data;
+ assert.equal(st.members.find(m=>m.id===late.id).employmentType,null);assert.ok(!st.employmentTypes.some(t=>t.key==='part_time'));
  assert.equal((await write('member-access',{id:late.id,role:'admin'})).status,200);
  assert.equal((await request('admin/people',null,admin)).data.people.find(p=>p.id===late.id).access,'admin');
  assert.equal((await write('member-access',{id:late.id,role:'viewer'})).status,200);

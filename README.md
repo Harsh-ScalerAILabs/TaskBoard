@@ -1,6 +1,28 @@
+<p align="center"><img src="public/assets/banner.png" alt="TaskBoard" width="640"></p>
+
 # TaskBoard
 
 A team allocation platform with a minimal dark spreadsheet interface. Node.js 24+. PostgreSQL 17 stores accounts, team membership, assignments, sessions and audit history: locally in Docker, and on AWS RDS when deployed (the same setup as Loop).
+
+## Branding
+
+Brand images live in `public/assets/` and are served by the app:
+
+| File | Used for |
+| --- | --- |
+| `banner.png` | Sign-in page and the top of this README |
+| `logo-black.png` | App logo in light mode |
+| `logo-white.png` | App logo in dark mode |
+| `favicon.png`, `apple-touch-icon.png` | Browser tab and home-screen icon (white logo) |
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="public/assets/logo-white.png">
+    <img src="public/assets/logo-black.png" alt="TaskBoard logo" width="64">
+  </picture>
+</p>
+
+To add a new file under `public/`, also list it in the static file map in `src/server.js`; the server only serves files listed there.
 
 ## Run
 

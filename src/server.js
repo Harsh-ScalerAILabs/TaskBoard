@@ -2,7 +2,7 @@ import {queueChanges,startSlackWorker} from './slack.js';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
-import { openDb, createUser, employmentTypes } from './db.js';
+import { openDb, createUser } from './db.js';
 import { canEdit, destination, validDay } from './domain.js';
 process.umask(0o077);
 const db=await openDb();
@@ -27,10 +27,14 @@ async function googleUser(code){
 const members=()=>db.prepare('SELECT m.*,t.section FROM members m JOIN teams t ON t.id=m.teamId ORDER BY m.position,m.id').all();
 const assignments=async()=>Object.fromEntries((await db.prepare('SELECT * FROM assignments').all()).map(a=>[`${a.memberId}:${a.day}`,a.value]));
 const priorities=async()=>Object.fromEntries((await db.prepare('SELECT * FROM priorities').all()).map(a=>[`${a.memberId}:${a.day}`,Boolean(a.priority)]));
-const categories=async()=>(await db.prepare('SELECT section FROM teams GROUP BY section ORDER BY MIN(id)').all()).map(t=>t.section);
+const categories=async()=>(await db.prepare('SELECT section FROM teams GROUP BY section ORDER BY MAX(pinned) DESC,MIN(COALESCE(position,id)),MIN(id)').all()).map(t=>t.section);
 const revision=async()=>(await db.prepare("SELECT value FROM meta WHERE key='revision'").get()).value;
 const attempts=new Map();
+const pinnedSections=async()=>(await db.prepare('SELECT DISTINCT section FROM teams WHERE pinned=1').all()).map(t=>t.section);
+const editSectionsFor=async email=>(await db.prepare('SELECT section FROM category_editors WHERE email=lower(?)').all(String(email||''))).map(r=>r.section);
+const categoryEditors=async()=>{const out={};for(const r of await db.prepare('SELECT section,email FROM category_editors ORDER BY email').all())(out[r.section]??=[]).push(r.email);return out;};
 const designations=()=>db.prepare('SELECT id,name FROM designations ORDER BY position,id').all();
+const employmentTypeList=()=>db.prepare('SELECT key,name FROM employment_types ORDER BY position,key').all();
 // A person can appear in several sections as copies; profile fields are shared through the root id.
 const rootOf=async id=>(await db.prepare('SELECT COALESCE(copyOf,id) AS root FROM members WHERE id=?').get(id))?.root;
 function joinedFrom(value){
@@ -49,7 +53,7 @@ async function profileFrom(body){
  const raw=body.designationId,designationId=raw===''||raw==null?null:Number(raw);
  if(designationId!==null&&!(Number.isInteger(designationId)&&await db.prepare('SELECT id FROM designations WHERE id=?').get(designationId)))throw fail(400,'Choose a valid post');
  const employmentType=body.employmentType||null;
- if(employmentType!==null&&!employmentTypes.includes(employmentType))throw fail(400,'Choose Full-time, Intern or Contract');
+ if(employmentType!==null&&!(typeof employmentType==='string'&&await db.prepare('SELECT key FROM employment_types WHERE key=?').get(employmentType)))throw fail(400,'Choose a valid type');
  return {designationId,employmentType};
 }
 async function setUserRole(id,role){
@@ -78,7 +82,11 @@ export const server=http.createServer(async(req,res)=>{
  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','same-origin');res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'");
  try {
  const path=new URL(req.url,'http://localhost').pathname;
- if(!path.startsWith('/api/')) {const files={'/':'index.html','/app.js':'app.js','/save-queue.js':'save-queue.js','/grid.js':'grid.js','/resize.js':'resize.js','/dropdown.js':'dropdown.js','/style.css':'style.css'};if(!files[path])throw fail(404,'Not found');res.setHeader('Content-Type',path.endsWith('.js')?'text/javascript':path.endsWith('.css')?'text/css':'text/html');res.end(await readFile(new URL('../public/'+files[path],import.meta.url)));return;}
+ if(!path.startsWith('/api/')) {const files={'/':'index.html','/app.js':'app.js','/save-queue.js':'save-queue.js','/grid.js':'grid.js','/resize.js':'resize.js','/dropdown.js':'dropdown.js','/datepicker.js':'datepicker.js','/style.css':'style.css','/assets/favicon.png':'assets/favicon.png','/assets/apple-touch-icon.png':'assets/apple-touch-icon.png','/assets/logo-white.png':'assets/logo-white.png','/assets/logo-black.png':'assets/logo-black.png','/assets/banner.png':'assets/banner.png','/assets/loader-dark.webp':'assets/loader-dark.webp','/assets/loader-light.webp':'assets/loader-light.webp'};if(!files[path])throw fail(404,'Not found');res.setHeader('Content-Type',path.endsWith('.js')?'text/javascript':path.endsWith('.css')?'text/css':path.endsWith('.png')?'image/png':path.endsWith('.webp')?'image/webp':'text/html');if(path.startsWith('/assets/'))res.setHeader('Cache-Control','public, max-age=86400');let body=await readFile(new URL('../public/'+files[path],import.meta.url));
+  // A hard reload (Cmd/Ctrl+Shift+R) asks to bypass the cache with no-cache; a normal reload sends max-age=0.
+  // Mark the page so the client plays the intro, as it does right after sign-in.
+  if(path==='/'){res.setHeader('Cache-Control','no-cache');const cc=String(req.headers['cache-control']||'')+' '+String(req.headers.pragma||'');if(/no-cache/i.test(cc))body=Buffer.from(String(body).replace('<html lang="en">','<html lang="en" data-intro="1">'));}
+  res.end(body);return;}
  // Load balancer / container health check: confirms the app can reach the database.
  if(path==='/api/health'&&req.method==='GET'){await db.prepare('SELECT 1').get();send(200,{ok:true});return;}
  let body={};
@@ -105,7 +113,7 @@ export const server=http.createServer(async(req,res)=>{
     ||await db.prepare('INSERT INTO users(email,name,role,salt,hash) VALUES(?,?,?,?,?) ON CONFLICT(email) DO UPDATE SET email=excluded.email RETURNING id').get(g.email,g.name,'viewer','google',randomBytes(64).toString('hex'));
    const token=randomBytes(32).toString('hex');
    await db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(createHash('sha256').update(token).digest('hex'),u.id,Date.now()+86400000);
-   res.writeHead(302,{Location:'/','Set-Cookie':[`session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400${secureCookie}`,clearState]});res.end();
+   res.writeHead(302,{Location:'/?signed_in=1','Set-Cookie':[`session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400${secureCookie}`,clearState]});res.end();
   }catch(e){
    if(!e.status)console.error(e);
    res.writeHead(302,{Location:'/?auth_error='+encodeURIComponent(e.status?e.message:'Sign-in failed. Please try again.'),'Set-Cookie':clearState});res.end();
@@ -123,11 +131,12 @@ export const server=http.createServer(async(req,res)=>{
  const token=(req.headers.cookie||'').split('; ').find(x=>x.startsWith('session='))?.slice(8)||'';
  const sessionHash=createHash('sha256').update(token).digest('hex');
  const user=await db.prepare('SELECT u.id,u.name,u.email,u.role,u.teamId FROM sessions s JOIN users u ON u.id=s.userId WHERE s.token=? AND s.expires>?').get(sessionHash,Date.now());
+ if(user)user.editSections=user.role==='admin'?[]:await editSectionsFor(user.email);
  if(!user)throw fail(401,'Sign in to continue');
  if(path==='/api/state' && req.method==='GET'){const isAdmin=user.role==='admin';
   // Post and employment type are admin-only: strip them before they leave the server for everyone else.
   const all=await members(),visibleMembers=isAdmin?all:all.map(({designationId,employmentType,...m})=>m);
-  send(200,{user,passwordLogin:PASSWORD_LOGIN,allowedDomain:ALLOWED_DOMAIN,...(isAdmin?{designations:await designations()}:{}),sections:await categories(),source:await sourceInfo(),teams:await db.prepare('SELECT * FROM teams ORDER BY id').all(),members:visibleMembers,assignments:await assignments(),priorities:await priorities(),revision:await revision()});return;}
+  send(200,{user,passwordLogin:PASSWORD_LOGIN,allowedDomain:ALLOWED_DOMAIN,...(isAdmin?{designations:await designations(),employmentTypes:await employmentTypeList(),categoryEditors:await categoryEditors()}:{}),pinnedSections:await pinnedSections(),editableSections:isAdmin?null:user.editSections,sections:await categories(),source:await sourceInfo(),teams:await db.prepare('SELECT * FROM teams ORDER BY id').all(),members:visibleMembers,assignments:await assignments(),priorities:await priorities(),revision:await revision()});return;}
  if(path==='/api/audit' && req.method==='GET'){if(user.role!=='admin')throw fail(403,'Admin only');send(200,await db.prepare('SELECT a.*,u.name AS actorName FROM audit a LEFT JOIN users u ON u.id=a.actor ORDER BY a.id DESC LIMIT 100').all());return;}
  if(path==='/api/users' && req.method==='GET'){if(user.role!=='admin')throw fail(403,'Admin only');send(200,await db.prepare('SELECT id,name,email,role,teamId FROM users ORDER BY name').all());return;}
  if(path==='/api/admin/people' && req.method==='GET'){
@@ -154,17 +163,51 @@ export const server=http.createServer(async(req,res)=>{
  if(body.revision!==locked)throw fail(409,'The workspace changed. Refresh and retry your edit.');
  const admin=()=>{if(user.role!=='admin')throw fail(403,'Only admins can manage teams and people');};
  // Non-admin layout changes stay in their browser; shared workspace writes are admin-only.
- if(user.role!=='admin'&&path!=='/api/password')throw fail(403,'Only admins can change workspace data. You can rearrange your own table view.');
+ const editorPaths=['/api/cells','/api/member-format'];
+ if(user.role!=='admin'&&path!=='/api/password'&&!(user.editSections.length&&editorPaths.includes(path)))throw fail(403,'Only admins can change workspace data. You can rearrange your own table view.');
  if(path==='/api/cells'){
   if(!Array.isArray(body.cells)||!body.cells.length||body.cells.length>1000)throw fail(400,'Provide 1–1000 cells');
   const list=await members(), values=await assignments(),before={...values},beforePriority=await priorities();
-  for(const cell of body.cells){const m=list.find(m=>m.id===cell.memberId);if(!m||!canEdit(user,m))throw fail(403,'You can only edit your own team');if(cell.priority!==undefined&&typeof cell.priority!=='boolean')throw fail(400,'Priority must be true or false');if(!validDay(cell.day)||typeof cell.value!=='string'||cell.value.length>1000)throw fail(400,'Invalid date or assignment');if(m.joinedOn&&cell.day<m.joinedOn)throw fail(400,`${m.name} joined on ${m.joinedOn}; earlier days can't be edited`);values[`${m.id}:${cell.day}`]=cell.value;}
+  for(const cell of body.cells){const m=list.find(m=>m.id===cell.memberId);if(!m||!canEdit(user,m))throw fail(403,'You can only edit categories you have edit access to');if(cell.priority!==undefined&&typeof cell.priority!=='boolean')throw fail(400,'Priority must be true or false');if(!validDay(cell.day)||typeof cell.value!=='string'||cell.value.length>1000)throw fail(400,'Invalid date or assignment');if(m.joinedOn&&cell.day<m.joinedOn)throw fail(400,`${m.name} joined on ${m.joinedOn}; earlier days can't be edited`);values[`${m.id}:${cell.day}`]=cell.value;}
   for(const cell of body.cells)await db.prepare('INSERT INTO assignments VALUES(?,?,?) ON CONFLICT(memberId,day) DO UPDATE SET value=excluded.value').run(cell.memberId,cell.day,cell.value);
   for(const cell of body.cells)if(cell.priority!==undefined)await db.prepare('INSERT INTO priorities VALUES(?,?,?) ON CONFLICT(memberId,day) DO UPDATE SET priority=excluded.priority').run(cell.memberId,cell.day,Number(cell.priority));
   const moves=[];
-  if(body.autoGroup)for(const id of [...new Set(body.cells.map(c=>c.memberId))]){const m=list.find(m=>m.id===id),cell=body.cells.filter(c=>c.memberId===id).at(-1),target=destination(list,values,m,cell.day,cell.value);if(target!==m.teamId){if(user.role!=='admin')throw fail(403,'This assignment would move a person outside your team. Ask an admin or turn off auto-group.');await db.prepare('UPDATE members SET teamId=?,position=(SELECT COALESCE(MAX(position),0)+1 FROM members) WHERE id=?').run(target,id);moves.push({memberId:id,from:m.teamId,to:target});}}
+  if(body.autoGroup)for(const id of [...new Set(body.cells.map(c=>c.memberId))]){const m=list.find(m=>m.id===id),cell=body.cells.filter(c=>c.memberId===id).at(-1),target=destination(list,values,m,cell.day,cell.value);if(target!==m.teamId){const targetSection=list.find(p=>p.teamId===target)?.section;if(!canEdit(user,{section:targetSection}))throw fail(403,'This assignment would move a person outside your categories. Ask an admin or turn off auto-group.');await db.prepare('UPDATE members SET teamId=?,position=(SELECT COALESCE(MAX(position),0)+1 FROM members) WHERE id=?').run(target,id);moves.push({memberId:id,from:m.teamId,to:target});}}
   await queueChanges(db,list,before,body.cells,user.name,beforePriority);
   body.moves=moves;
+ }else if(path==='/api/categories/rename'){
+  admin();
+  const all=await categories(),from=body.name;
+  if(typeof from!=='string'||!all.includes(from))throw fail(404,'Category not found');
+  if(typeof body.newName!=='string')throw fail(400,'Enter a category name');
+  const name=body.newName.normalize('NFKC').trim().replace(/\s+/g,' ');
+  if(!name||name.length>60||/[\x00-\x1f]/.test(name))throw fail(400,'Use a category name of 1–60 characters');
+  if(['all','all teams'].includes(name.toLowerCase()))throw fail(400,'This category name is reserved');
+  if(all.some(s=>s!==from&&s.normalize('NFKC').toLowerCase()===name.toLowerCase()))throw fail(409,'That category already exists');
+  await db.prepare('UPDATE teams SET name=? WHERE section=? AND name=section').run(name,from);
+  await db.prepare('UPDATE teams SET section=? WHERE section=?').run(name,from);
+  await db.prepare('UPDATE category_editors SET section=? WHERE section=?').run(name,from);
+ }else if(path==='/api/categories/pin'){
+  admin();
+  if(typeof body.name!=='string'||!(await categories()).includes(body.name))throw fail(404,'Category not found');
+  if(typeof body.pinned!=='boolean')throw fail(400,'Pinned must be true or false');
+  await db.prepare('UPDATE teams SET pinned=? WHERE section=?').run(Number(body.pinned),body.name);
+ }else if(path==='/api/categories/editors'){
+  admin();
+  if(typeof body.name!=='string'||!(await categories()).includes(body.name))throw fail(404,'Category not found');
+  if(!Array.isArray(body.emails)||body.emails.length>500)throw fail(400,'Provide a list of emails');
+  const emails=[...new Set(body.emails.map(e=>String(e).trim().toLowerCase()))];
+  for(const email of emails){
+   if(email.length>254||!/^[^\s@]+@[^\s@]+$/.test(email))throw fail(400,`Invalid email: ${email}`);
+   if(!PASSWORD_LOGIN&&!email.endsWith('@'+ALLOWED_DOMAIN))throw fail(400,`Only @${ALLOWED_DOMAIN} emails can be given edit access`);
+  }
+  await db.prepare('DELETE FROM category_editors WHERE section=?').run(body.name);
+  for(const email of emails)await db.prepare('INSERT INTO category_editors(section,email) VALUES(?,?)').run(body.name,email);
+ }else if(path==='/api/category-order'){
+  admin();
+  const current=await categories();
+  if(!Array.isArray(body.sections)||body.sections.length!==current.length||new Set(body.sections).size!==current.length||body.sections.some(s=>!current.includes(s)))throw fail(400,'Invalid category order');
+  for(const [i,section] of body.sections.entries())await db.prepare('UPDATE teams SET position=? WHERE section=?').run(i,section);
  }else if(path==='/api/categories'){
   admin();
   if(typeof body.name!=='string')throw fail(400,'Enter a category name');
@@ -172,7 +215,7 @@ export const server=http.createServer(async(req,res)=>{
   if(!name||name.length>60||/[\x00-\x1f]/.test(name))throw fail(400,'Use a category name of 1–60 characters');
   if(['all','all teams'].includes(name.toLowerCase()))throw fail(400,'This category name is reserved');
   if((await categories()).some(s=>s.normalize('NFKC').toLowerCase()===name.toLowerCase()))throw fail(409,'That category already exists');
-  await db.prepare('INSERT INTO teams(name,section) VALUES(?,?)').run(name,name);
+  await db.prepare('INSERT INTO teams(name,section,position) VALUES(?,?,(SELECT COALESCE(MAX(position),0)+1 FROM teams))').run(name,name);
  }else if(path==='/api/categories/delete'){
   admin();
   const all=await categories(),name=body.name;
@@ -190,6 +233,7 @@ export const server=http.createServer(async(req,res)=>{
   }
   await db.prepare('UPDATE users SET teamId=NULL WHERE teamId IN (SELECT id FROM teams WHERE section=?)').run(name);
   await db.prepare('DELETE FROM teams WHERE section=?').run(name);
+  await db.prepare('DELETE FROM category_editors WHERE section=?').run(name);
   body.result={moved,removed};
  }else if(path==='/api/members/move'||path==='/api/members/copy'){
   admin();
@@ -212,7 +256,7 @@ export const server=http.createServer(async(req,res)=>{
  }else if(path==='/api/member-format'){
   const member=(await members()).find(m=>m.id===body.id);
   if(!member)throw fail(404,'Member not found');
-  if(!canEdit(user,member))throw fail(403,'You can only format names in your own team');
+  if(!canEdit(user,member))throw fail(403,'You can only format names in categories you have edit access to');
   if(typeof body.bold!=='boolean')throw fail(400,'Bold must be true or false');
   await db.prepare('UPDATE members SET nameBold=? WHERE id=?').run(Number(body.bold),member.id);
  }else if(path==='/api/member'){
@@ -248,6 +292,21 @@ export const server=http.createServer(async(req,res)=>{
   else if(body.op==='rename'){if(!existing)throw fail(404,'Post not found');const name=clean(body.name);if(await taken(name,existing.id))throw fail(409,'That post already exists');await db.prepare('UPDATE designations SET name=? WHERE id=?').run(name,existing.id);}
   else if(body.op==='remove'){if(!existing)throw fail(404,'Post not found');await db.prepare('UPDATE members SET designationId=NULL WHERE designationId=?').run(existing.id);await db.prepare('DELETE FROM designations WHERE id=?').run(existing.id);}
   else throw fail(400,'Unknown post action');
+ }else if(path==='/api/employment-types'){
+  admin();
+  const clean=v=>{if(typeof v!=='string')throw fail(400,'Enter a type name');const name=v.normalize('NFKC').trim().replace(/\s+/g,' ');if(!name||name.length>60||/[\x00-\x1f]/.test(name))throw fail(400,'Use a type name of 1–60 characters');return name;};
+  const taken=(name,except=null)=>db.prepare('SELECT key FROM employment_types WHERE lower(name)=lower(?) AND key IS DISTINCT FROM CAST(? AS TEXT)').get(name,except);
+  const existing=typeof body.key==='string'?await db.prepare('SELECT key FROM employment_types WHERE key=?').get(body.key):null;
+  if(body.op==='add'){
+   const name=clean(body.name);if(await taken(name))throw fail(409,'That type already exists');
+   // The key is a stable slug of the first name; renaming later keeps it.
+   const base=name.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,40)||'type';let key=base;
+   for(let n=2;await db.prepare('SELECT key FROM employment_types WHERE key=?').get(key);n++)key=`${base}_${n}`;
+   await db.prepare('INSERT INTO employment_types(key,name,position) VALUES(?,?,(SELECT COALESCE(MAX(position),-1)+1 FROM employment_types))').run(key,name);
+  }
+  else if(body.op==='rename'){if(!existing)throw fail(404,'Type not found');const name=clean(body.name);if(await taken(name,existing.key))throw fail(409,'That type already exists');await db.prepare('UPDATE employment_types SET name=? WHERE key=?').run(name,existing.key);}
+  else if(body.op==='remove'){if(!existing)throw fail(404,'Type not found');await db.prepare('UPDATE members SET employmentType=NULL WHERE employmentType=?').run(existing.key);await db.prepare('DELETE FROM employment_types WHERE key=?').run(existing.key);}
+  else throw fail(400,'Unknown type action');
  }else if(path==='/api/reorder'){
   admin();const list=await members();
   if(!Array.isArray(body.ids)||!body.ids.length||new Set(body.ids).size!==body.ids.length||body.ids.some(id=>!list.some(m=>m.id===id)))throw fail(400,'Invalid order');

@@ -1,5 +1,6 @@
 // Keep the original select as the form value and change-event source.
 // The visible control and its popover are entirely app styled.
+import {recentlyClosed,trackClose} from './datepicker.js';
 let sequence=0;
 const controls=new WeakMap();
 function enhance(select){
@@ -15,7 +16,7 @@ function enhance(select){
  list.setAttribute('aria-label',trigger.getAttribute('aria-label'));
  select.hidden=true;select.tabIndex=-1;select.after(trigger);
  // Place the popup outside the label, but inside its dialog/top-layer context.
- (select.closest('dialog')||document.body).append(list);
+ (select.closest('dialog')||document.body).append(list);trackClose(list);
  let active=-1,query='',typedAt=0;
  const isOpen=()=>list.matches(':popover-open');
  const options=()=>[...select.options];
@@ -60,7 +61,8 @@ function enhance(select){
   select.selectedIndex=index;sync();close();trigger.focus();
   if(changed){select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}));}
  }
- trigger.onclick=()=>isOpen()?close():open();
+ // Clicking the trigger again closes the list (light dismiss already closed it on pointerdown).
+ trigger.onclick=()=>{if(isOpen())close();else if(!recentlyClosed(list))open();};
  trigger.onkeydown=e=>{
   if(e.key==='Escape'&&isOpen()){e.preventDefault();e.stopPropagation();close();return;}
   if(e.key==='Tab'){close();return;}

@@ -1,5 +1,6 @@
 export const sections = ['Devs', 'QA', 'MultiRL', 'Evals', 'Platform', 'Enterprise Data', 'Coding RL'];
-export function canEdit(user, member) { return user.role === 'admin'; }
+// Admins edit everything; anyone else only the categories they were given edit access to.
+export function canEdit(user, member) { return user.role === 'admin' || Boolean(user.editSections?.includes(member.section)); }
 export function taskList(value) { return [...new Set(value.split(/[\/\n+]/).map(x => x.trim()).filter(x => x && x !== '-' && x.toLowerCase() !== 'leave'))]; }
 export function destination(members, assignments, member, date, value) {
   const tasks = taskList(value).map(x => x.toLowerCase());
