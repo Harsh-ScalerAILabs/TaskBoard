@@ -1,20 +1,20 @@
 # Local PostgreSQL for development, matching Loop's setup. Deployed environments use RDS instead.
-name: weekly-tracker
+name: taskboard
 services:
   db:
     image: postgres:17-alpine
     environment:
-      POSTGRES_USER: tracker
-      POSTGRES_PASSWORD: tracker_local_only
-      POSTGRES_DB: tracker
+      POSTGRES_USER: taskboard
+      POSTGRES_PASSWORD: taskboard_local_only
+      POSTGRES_DB: taskboard
     ports:
       - "127.0.0.1:55433:5432"
     volumes:
-      - tracker_postgres:/var/lib/postgresql/data
+      - taskboard_postgres:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U tracker -d tracker"]
+      test: ["CMD-SHELL", "pg_isready -U taskboard -d taskboard"]
       interval: 3s
       timeout: 3s
       retries: 20
 volumes:
-  tracker_postgres:
+  taskboard_postgres:

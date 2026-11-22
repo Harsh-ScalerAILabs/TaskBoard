@@ -14,7 +14,7 @@ if(!target){console.error('Usage: npm run backup -- /path/to/new-backup.dump');p
 if(existsSync(target)){console.error('Choose a new backup file; existing files are never overwritten.');process.exit(1);}
 const out=openSync(target,'wx',0o600);
 try{
- await run(['pg_dump','-U','tracker','-d','tracker','--format=custom','--no-owner'],{stdout:out});
+ await run(['pg_dump','-U','taskboard','-d','taskboard','--format=custom','--no-owner'],{stdout:out});
  closeSync(out);
  // Confirm the archive is readable before reporting success.
  const check=openSync(target,'r');

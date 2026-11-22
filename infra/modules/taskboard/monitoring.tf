@@ -1,7 +1,7 @@
 # Container logs, plus alarms for the server and database sent to an SNS topic
 # (with an optional email subscription).
 resource "aws_cloudwatch_log_group" "containers" {
-  name              = "/weekly-tracker/${var.environment}/containers"
+  name              = "/taskboard/${var.environment}/containers"
   retention_in_days = var.container_log_retention_days
 }
 

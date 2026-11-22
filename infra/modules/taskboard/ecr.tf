@@ -1,5 +1,5 @@
 resource "aws_ecr_repository" "app" {
-  name                 = "weekly-tracker/${var.environment}/app"
+  name                 = "taskboard/${var.environment}/app"
   image_tag_mutability = "IMMUTABLE"
   force_delete         = false
   image_scanning_configuration {

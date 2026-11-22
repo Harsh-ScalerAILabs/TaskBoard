@@ -289,4 +289,4 @@ const stopNotifications=process.env.TRACKER_NO_LISTEN==='1'?()=>{}:startSlackWor
 server.on('close',stopNotifications);
 export const closeDatabase=()=>db.close();
 server.on('error',error=>{console.error(error.code==='EADDRINUSE'?'The selected port is already in use. Set PORT to an available port.':error.code==='EPERM'?'This environment does not permit opening a server port. Run npm start from a terminal with local network permissions.':'Server startup failed.');process.exitCode=1;});
-if(process.env.TRACKER_NO_LISTEN!=='1') server.listen(Number(process.env.PORT||3000),process.env.HOST||'127.0.0.1',()=>console.log('Weekly Tracker listening on http://'+(process.env.HOST||'127.0.0.1')+':'+(process.env.PORT||3000)));
+if(process.env.TRACKER_NO_LISTEN!=='1') server.listen(Number(process.env.PORT||3000),process.env.HOST||'127.0.0.1',()=>console.log('TaskBoard listening on http://'+(process.env.HOST||'127.0.0.1')+':'+(process.env.PORT||3000)));

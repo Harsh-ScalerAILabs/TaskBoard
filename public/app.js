@@ -3,14 +3,16 @@ import {attachResize} from './resize.js';
 import {parseClipboard,pasteCells,fillCells,weekOf,calendarDays,edgeSpeed} from './grid.js';
 import {createSaveQueue,clearSavedDrafts} from './save-queue.js';
 const app=document.querySelector('#app'), modal=document.querySelector('#modal');
+// One-time move of saved browser settings from the app's old name, so theme and layouts carry over.
+try{for(const key of Object.keys(localStorage))if(key.startsWith('weekly-tracker-')){const next='taskboard-'+key.slice(15);if(localStorage.getItem(next)===null)localStorage.setItem(next,localStorage.getItem(key));localStorage.removeItem(key);}}catch{}
 let theme='dark';
-try{if(localStorage.getItem('weekly-tracker-theme')==='light')theme='light';}catch{}
+try{if(localStorage.getItem('taskboard-theme')==='light')theme='light';}catch{}
 document.documentElement.dataset.theme=theme;
 function themeButton(){return `<button type="button" data-theme-toggle aria-label="Switch to ${theme==='dark'?'light':'dark'} mode">${theme==='dark'?'☀ Light':'☾ Dark'}</button>`;}
 document.addEventListener('click',e=>{
  if(!e.target.closest('[data-theme-toggle]'))return;
  theme=theme==='dark'?'light':'dark';document.documentElement.dataset.theme=theme;
- try{localStorage.setItem('weekly-tracker-theme',theme);}catch{}
+ try{localStorage.setItem('taskboard-theme',theme);}catch{}
  document.querySelectorAll('[data-theme-toggle]').forEach(button=>{button.textContent=theme==='dark'?'☀ Light':'☾ Dark';button.setAttribute('aria-label',`Switch to ${theme==='dark'?'light':'dark'} mode`);});
 });
 let state, section='Devs', query='', sort='manual', week=currentMonday(), autoGroup=true, dragging=null, fill=null;
@@ -22,9 +24,9 @@ const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>'
 function currentMonday(){const d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
 const dateAt=n=>{const d=new Date(week+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
 function viewLayout(){
- try{const value=JSON.parse(localStorage.getItem(`weekly-tracker-layout-${state?.user.id}`)||'{}');return {rows:Array.isArray(value.rows)?value.rows:[],columns:Array.isArray(value.columns)&&value.columns.length===7&&new Set(value.columns).size===7&&value.columns.every(n=>Number.isInteger(n)&&n>=0&&n<7)?value.columns:[0,1,2,3,4,5,6]};}catch{return {rows:[],columns:[0,1,2,3,4,5,6]};}
+ try{const value=JSON.parse(localStorage.getItem(`taskboard-layout-${state?.user.id}`)||'{}');return {rows:Array.isArray(value.rows)?value.rows:[],columns:Array.isArray(value.columns)&&value.columns.length===7&&new Set(value.columns).size===7&&value.columns.every(n=>Number.isInteger(n)&&n>=0&&n<7)?value.columns:[0,1,2,3,4,5,6]};}catch{return {rows:[],columns:[0,1,2,3,4,5,6]};}
 }
-function saveViewLayout(value){try{localStorage.setItem(`weekly-tracker-layout-${state.user.id}`,JSON.stringify(value));}catch{} }
+function saveViewLayout(value){try{localStorage.setItem(`taskboard-layout-${state.user.id}`,JSON.stringify(value));}catch{} }
 const days=()=>viewLayout().columns.map(dateAt);
 const tasks=s=>[...new Set(s.split(/[\/\n+]/).map(s=>s.trim()).filter(s=>s&&s!=='-'&&s.toLowerCase()!=='leave'))];
 const count=m=>new Set(days().flatMap(d=>tasks(state.assignments[`${m.id}:${d}`]||''))).size;
@@ -68,7 +70,7 @@ function mutate(path,body){
   finally{pendingSaves--;updateSaveStatus();}
  });
 }
-function login(){detachResize();state=null;app.innerHTML=`<div class="login"><div class="login-heading"><h1>Weekly tasks</h1>${themeButton()}</div><p>Sign in with your Scaler AI Labs Google account.</p><a class="button primary google-signin" href="/api/auth/google">Sign in with Google</a><p class="error" role="alert"></p></div>`;
+function login(){detachResize();state=null;app.innerHTML=`<div class="login"><div class="login-heading"><h1>TaskBoard</h1>${themeButton()}</div><p>Sign in with your Scaler AI Labs Google account.</p><a class="button primary google-signin" href="/api/auth/google">Sign in with Google</a><p class="error" role="alert"></p></div>`;
  const params=new URLSearchParams(location.search),authError=params.get('auth_error');
  if(authError){app.querySelector('.error').textContent=authError;params.delete('auth_error');history.replaceState(null,'',location.pathname+(params.size?'?'+params:'')+location.hash);}
 }
@@ -84,7 +86,7 @@ const joinable=cells=>cells.filter(c=>!beforeJoin(state.members.find(m=>m.id===c
 function visible(){let rows=state.members.filter(m=>(section==='All teams'||m.section===section)&&(!query||[m.name,m.email,...days().map(d=>state.assignments[`${m.id}:${d}`]||'')].join(' ').toLowerCase().includes(query.toLowerCase())));if(sort==='manual'&&state.user.role!=='admin'){const order=viewLayout().rows,rank=new Map(order.map((id,i)=>[id,i]));rows.sort((a,b)=>(rank.get(a.id)??order.length)-(rank.get(b.id)??order.length));}if(sort==='az')rows.sort((a,b)=>a.name.localeCompare(b.name));if(sort==='load')rows.sort((a,b)=>count(b)-count(a)||a.name.localeCompare(b.name));return rows;}
 function render(){detachResize();const isAdmin=state.user.role==='admin';if(location.hash==='#access'){accessPage();return;}if(isAdmin&&location.hash==='#admin'){peoplePage();return;}if(isAdmin&&location.hash==='#posts'){postsPage();return;}const admin=isAdmin,rows=visible(),dates=days();
 app.innerHTML=withSidebar(`<main class="sheet">
-<header><h1>Weekly tasks</h1><span class="spacer"></span>${themeButton()}${admin?'':'<button id="access-page">Access</button>'}${admin?'<button id="add-member">＋ Add people</button>':''}<details class="more"><summary aria-label="More options">···</summary><div class="menu">
+<header><h1>TaskBoard</h1><span class="spacer"></span>${themeButton()}${admin?'':'<button id="access-page">Access</button>'}${admin?'<button id="add-member">＋ Add people</button>':''}<details class="more"><summary aria-label="More options">···</summary><div class="menu">
 <label>Sort<select id="sort"><option value="manual">Manual order</option><option value="az" ${sort==='az'?'selected':''}>Name A–Z</option><option value="load" ${sort==='load'?'selected':''}>Most tasks</option></select></label>
 <label class="toggle"><input id="auto-group" type="checkbox" ${autoGroup?'checked':''}> Group matching tasks</label>
 <button id="reset-layout">Reset my row and column order</button><button id="export">Export CSV</button><button id="refresh">Refresh</button>${state.passwordLogin?'<button id="password">Change password</button>':''}<button id="logout">Sign out</button></div></details></header>
@@ -342,7 +344,7 @@ const typeOptions=selected=>`<option value="">Not set</option>${Object.entries(T
 function withSidebar(html,active){
  if(state?.user.role!=='admin')return html;
  const link=(hash,key,label)=>`<a href="${hash}" class="side-link ${active===key?'active':''}"${active===key?' aria-current="page"':''}>${label}</a>`;
- return `<div class="admin-layout"><aside class="sidebar" aria-label="Admin navigation"><div class="side-brand">Orbit<small>Admin</small></div><nav>${link('#','tasks','Weekly tasks')}${link('#admin','admin','Team members')}${link('#posts','posts','Posts')}${link('#access','access','Access')}</nav><div class="side-section">Tools</div><button type="button" class="side-link" data-side="audit">Activity</button><button type="button" class="side-link" data-side="notifications">Slack notifications</button><div class="side-user"><strong>${escape(state.user.name)}</strong><small>${escape(state.user.email)}</small><button type="button" class="side-link" data-side="logout">Sign out</button></div></aside><div class="admin-main">${html}</div></div>`;
+ return `<div class="admin-layout"><aside class="sidebar" aria-label="Admin navigation"><div class="side-brand">TaskBoard<small>Admin</small></div><nav>${link('#','tasks','Weekly tasks')}${link('#admin','admin','Team members')}${link('#posts','posts','Posts')}${link('#access','access','Access')}</nav><div class="side-section">Tools</div><button type="button" class="side-link" data-side="audit">Activity</button><button type="button" class="side-link" data-side="notifications">Slack notifications</button><div class="side-user"><strong>${escape(state.user.name)}</strong><small>${escape(state.user.email)}</small><button type="button" class="side-link" data-side="logout">Sign out</button></div></aside><div class="admin-main">${html}</div></div>`;
 }
 function bindSidebar(){
  app.querySelector('[data-side=audit]')?.addEventListener('click',audit);

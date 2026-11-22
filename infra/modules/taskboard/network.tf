@@ -15,7 +15,7 @@ locals {
   ) : []
 }
 
-resource "aws_vpc" "tracker" {
+resource "aws_vpc" "taskboard" {
   count                = var.create_network ? 1 : 0
   cidr_block           = var.vpc_cidr
   enable_dns_support   = true
@@ -23,15 +23,15 @@ resource "aws_vpc" "tracker" {
   tags                 = { Name = "${local.name}-vpc" }
 }
 
-resource "aws_internet_gateway" "tracker" {
+resource "aws_internet_gateway" "taskboard" {
   count  = var.create_network ? 1 : 0
-  vpc_id = aws_vpc.tracker[0].id
+  vpc_id = aws_vpc.taskboard[0].id
   tags   = { Name = "${local.name}-igw" }
 }
 
 resource "aws_subnet" "public" {
   count                   = var.create_network ? 1 : 0
-  vpc_id                  = aws_vpc.tracker[0].id
+  vpc_id                  = aws_vpc.taskboard[0].id
   cidr_block              = cidrsubnet(var.vpc_cidr, 8, 0)
   availability_zone       = local.availability_zones[0]
   map_public_ip_on_launch = false
@@ -40,7 +40,7 @@ resource "aws_subnet" "public" {
 
 resource "aws_subnet" "database" {
   count                   = var.create_network ? 2 : 0
-  vpc_id                  = aws_vpc.tracker[0].id
+  vpc_id                  = aws_vpc.taskboard[0].id
   cidr_block              = cidrsubnet(var.vpc_cidr, 8, 16 + count.index)
   availability_zone       = local.availability_zones[count.index]
   map_public_ip_on_launch = false
@@ -49,7 +49,7 @@ resource "aws_subnet" "database" {
 
 resource "aws_route_table" "public" {
   count  = var.create_network ? 1 : 0
-  vpc_id = aws_vpc.tracker[0].id
+  vpc_id = aws_vpc.taskboard[0].id
   tags   = { Name = "${local.name}-public" }
 }
 
@@ -57,7 +57,7 @@ resource "aws_route" "public" {
   count                  = var.create_network ? 1 : 0
   route_table_id         = aws_route_table.public[0].id
   destination_cidr_block = "0.0.0.0/0"
-  gateway_id             = aws_internet_gateway.tracker[0].id
+  gateway_id             = aws_internet_gateway.taskboard[0].id
 }
 
 resource "aws_route_table_association" "public" {
@@ -68,7 +68,7 @@ resource "aws_route_table_association" "public" {
 
 resource "aws_route_table" "database" {
   count  = var.create_network ? 1 : 0
-  vpc_id = aws_vpc.tracker[0].id
+  vpc_id = aws_vpc.taskboard[0].id
   tags   = { Name = "${local.name}-database" }
 }
 

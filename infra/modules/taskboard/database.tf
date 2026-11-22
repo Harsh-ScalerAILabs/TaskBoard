@@ -37,8 +37,8 @@ resource "aws_db_instance" "database" {
   engine                          = "postgres"
   engine_version                  = var.database_engine_version
   instance_class                  = var.database_instance_class
-  db_name                         = "tracker"
-  username                        = "tracker_admin"
+  db_name                         = "taskboard"
+  username                        = "taskboard_admin"
   manage_master_user_password     = true # RDS keeps the admin password in Secrets Manager
   allocated_storage               = var.database_allocated_storage
   max_allocated_storage           = var.database_max_allocated_storage

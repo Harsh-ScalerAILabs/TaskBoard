@@ -5,7 +5,7 @@ import { randomBytes, scryptSync } from 'node:crypto';
 import { sections } from './domain.js';
 export const defaultDesignations=['QA','QA Full Time','QA Lead','MTS Intern','MTS 1','MTS 2'];
 export const employmentTypes=['full_time','intern','contract'];
-export const LOCAL_DATABASE_URL='postgres://tracker:tracker_local_only@127.0.0.1:55433/tracker';
+export const LOCAL_DATABASE_URL='postgres://taskboard:taskboard_local_only@127.0.0.1:55433/taskboard';
 
 // COUNT(*) and BIGINT columns arrive as strings by default; every value here fits in a JS number.
 pg.types.setTypeParser(20,value=>Number(value));

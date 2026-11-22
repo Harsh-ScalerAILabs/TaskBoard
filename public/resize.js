@@ -1,4 +1,4 @@
-const KEY='weekly-tracker-grid-size';
+const KEY='taskboard-grid-size';
 export function boundedSize(value,min,max,fallback){return Number.isFinite(value)?Math.max(min,Math.min(max,Math.round(value))):fallback;}
 export function readSizes(storage,key=KEY){
  try{
@@ -63,7 +63,7 @@ export function attachResize(wrapper,userId){
 }
 
 function attachHeightResize(wrapper,suffix=''){
- const key='weekly-tracker-table-height'+suffix,min=120,max=2000;
+ const key='taskboard-table-height'+suffix,min=120,max=2000;
  const handle=document.createElement('div');
  handle.className='table-height-resize';handle.tabIndex=0;
  handle.setAttribute('role','separator');handle.setAttribute('aria-orientation','horizontal');
