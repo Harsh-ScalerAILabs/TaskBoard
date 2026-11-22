@@ -5,6 +5,12 @@ export type GridCell = { memberId: number; day: string; value: string };
 type Row = { id: number };
 
 // Sheets/Excel clipboard TSV can contain quoted tabs, newlines and doubled quotes.
+/** One cell as clipboard text: quoted (Sheets style) when it holds a tab,
+ *  line break or quote, so pasting it back keeps it as a single cell. */
+export function cellClipboardText(value: string): string {
+  return /[\t\n\r"]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+}
+
 export function parseClipboard(text: string): string[][] {
   if (typeof text !== "string" || text.length > 400000)
     throw Error("Paste is too large.");
@@ -111,6 +117,13 @@ export function fillCells<R extends Row>(
     days[Math.min(x, y)],
     matrix,
     canEdit,
+  );
+}
+
+/** Whole days from `a` to `b` (negative when `b` is earlier). */
+export function daysBetween(a: string, b: string): number {
+  return Math.round(
+    (Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 86400000,
   );
 }
 

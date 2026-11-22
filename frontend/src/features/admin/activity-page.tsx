@@ -115,6 +115,24 @@ function SlackChip({
         Slack sent · {to}
       </span>
     );
+  if (c.status === "held")
+    return (
+      <span
+        className="act-chip"
+        title="Waiting for an admin to send or ignore it"
+      >
+        Slack waiting · {to}
+      </span>
+    );
+  if (c.status === "ignored")
+    return (
+      <span
+        className="act-chip"
+        title="An admin chose not to send this message"
+      >
+        Slack ignored · {to}
+      </span>
+    );
   if (c.status === "blocked" || c.status === "failed")
     return (
       <>

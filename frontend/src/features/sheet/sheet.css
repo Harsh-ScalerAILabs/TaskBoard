@@ -46,8 +46,9 @@
 .table-wrap tbody td {
   height: var(--row-height, 40px);
 }
-.table-wrap .cell input {
-  height: calc(var(--row-height, 40px) - 1px);
+/* The saved row height is a minimum: rows grow to fit their tallest cell. */
+.table-wrap .cell textarea {
+  min-height: calc(var(--row-height, 40px) - 1px);
 }
 .column-resize {
   position: absolute;
@@ -133,10 +134,73 @@
 .cell.before-join {
   background: #0f0f0f;
 }
-.cell.before-join input {
+.cell.before-join textarea {
   cursor: not-allowed;
 }
 [data-theme="light"] .cell.before-join {
   background: #e6e6e6;
 }
 /* Delete-category control beside the active tab. */
+
+/* "Send Slack msg" in the weekly sheet header, with the waiting count. */
+button.slack-held {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-color: #6b5a1e;
+  background: rgba(250, 204, 21, 0.1);
+}
+button.slack-held:hover {
+  background: rgba(250, 204, 21, 0.18);
+}
+.slack-held-count {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: #facc15;
+  color: #000;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+[data-theme="light"] button.slack-held {
+  border-color: #e6c75a;
+  background: #fff8db;
+}
+[data-theme="light"] button.slack-held:hover {
+  background: #fff1b8;
+}
+/* Send / Ignore dialog. */
+.held-dialog h2 {
+  margin: 0 0 6px;
+}
+.held-list {
+  max-height: 320px;
+  overflow: auto;
+  margin: 14px 0 6px;
+  border: 1px solid #303030;
+  border-radius: 6px;
+}
+.held-row {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #303030;
+}
+.held-row:last-child {
+  border-bottom: 0;
+}
+.held-row small {
+  color: #989898;
+  overflow-wrap: anywhere;
+}
+.held-dialog .actions {
+  align-items: center;
+}
+[data-theme="light"] .held-list,
+[data-theme="light"] .held-row {
+  border-color: #dedede;
+}
+[data-theme="light"] .held-row small {
+  color: #6b6b6b;
+}

@@ -87,12 +87,66 @@ export async function load(): Promise<WorkspaceState | null> {
   }
 }
 
-type CellBody = {
-  cells: { memberId: number; day: string; value: string; priority?: boolean }[];
+type CellChange = {
+  memberId: number;
+  day: string;
+  value: string;
+  priority?: boolean;
 };
+type CellBody = { cells: CellChange[] };
+
+// ---- Undo / redo of this account's own cell changes in this tab. ----
+// Each step stores the cells before and after a save; undoing writes the
+// "before" values back through the normal save path, so permissions, Slack
+// notifications and conflict checks all still apply.
+type Step = { owner: number; before: CellChange[]; after: CellChange[] };
+const undoStack: Step[] = [];
+const redoStack: Step[] = [];
+const HISTORY_LIMIT = 100;
+
+function snapshot(cells: CellChange[]): CellChange[] {
+  const state = currentState();
+  return cells.map(({ memberId, day, priority }) => {
+    const key = `${memberId}:${day}`;
+    return {
+      memberId,
+      day,
+      value: state?.assignments[key] ?? "",
+      // Only cells whose star the save changes get their star restored.
+      ...(priority === undefined
+        ? {}
+        : { priority: Boolean(state?.priorities?.[key]) }),
+    };
+  });
+}
+
+async function replay(
+  from: Step[],
+  to: Step[],
+  pick: (s: Step) => CellChange[],
+) {
+  const owner = currentState()?.user.id;
+  // Steps from another account (after switching accounts) are discarded.
+  while (from.length && from[from.length - 1].owner !== owner) from.pop();
+  const step = from.pop();
+  if (!step) return false;
+  const ok = await mutate(
+    "cells",
+    { cells: pick(step), autoGroup: false },
+    { record: false },
+  );
+  (ok ? to : from).push(step);
+  return ok;
+}
+export const undo = () => replay(undoStack, redoStack, (s) => s.before);
+export const redo = () => replay(redoStack, undoStack, (s) => s.after);
 
 /** Queue a write. Resolves true once saved and reloaded, false on failure. */
-export function mutate(path: string, body: object): Promise<boolean> {
+export function mutate(
+  path: string,
+  body: object,
+  { record = true }: { record?: boolean } = {},
+): Promise<boolean> {
   // Snapshot caller input immediately; queued requests use the revision
   // returned by the preceding save, never one captured before it finished.
   const payload = structuredClone(body) as Record<string, unknown>,
@@ -109,6 +163,12 @@ export function mutate(path: string, body: object): Promise<boolean> {
         throw Error(
           "Sign in with the original account before retrying this edit.",
         );
+      // What these cells held just before this save, for undo. Read here,
+      // after earlier queued saves have finished and reloaded the workspace.
+      const before =
+        path === "cells" && record
+          ? snapshot((payload as CellBody).cells)
+          : null;
       const result = await post<MutationResult>(`/${path}`, {
         ...payload,
         revision: state.revision,
@@ -118,6 +178,15 @@ export function mutate(path: string, body: object): Promise<boolean> {
       getQueryClient().setQueryData<WorkspaceState>(keys.state(), (old) =>
         old ? { ...old, revision: result.revision } : old,
       );
+      if (before && owner !== undefined) {
+        undoStack.push({
+          owner,
+          before,
+          after: structuredClone((payload as CellBody).cells),
+        });
+        if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
+        redoStack.length = 0;
+      }
       await load();
       if (result.moves?.length)
         notice(

@@ -26,6 +26,12 @@ class Settings(BaseSettings):
     admin_password: SecretStr = SecretStr("")
     # Bot token (xoxb-) that DMs people when their task changes. Empty disables delivery.
     slack_bot_token: SecretStr = SecretStr("")
+    # Off unless set to 1: no Slack message is ever sent, even with a token. Changes keep
+    # queueing in the database and are delivered only after this is turned on.
+    slack_send_enabled: bool = False
+    # Comma-separated emails. When set, only these people are ever messaged (or even looked up
+    # in Slack); everyone else's change is marked blocked with "recipient_not_allowed".
+    slack_allowed_recipients: str = ""
 
     @field_validator("database_url")
     @classmethod
@@ -68,8 +74,13 @@ class Settings(BaseSettings):
         return bool(self.google_client_id and self.google_client_secret.get_secret_value())
 
     @property
+    def slack_recipients(self) -> frozenset[str] | None:
+        emails = {e.strip().lower() for e in self.slack_allowed_recipients.split(",") if e.strip()}
+        return frozenset(emails) if emails else None
+
+    @property
     def slack_ready(self) -> bool:
-        return bool(self.slack_bot_token.get_secret_value())
+        return self.slack_send_enabled and bool(self.slack_bot_token.get_secret_value())
 
 
 @lru_cache

@@ -103,3 +103,26 @@ button.stat.active {
 [data-theme="light"] .error {
   color: #000;
 }
+
+/* Cell shading: empty cells yellow, leave red (leave wins over priority's fill). */
+.cell.cell-empty {
+  background: rgba(250, 204, 21, 0.11);
+}
+.cell.cell-leave {
+  background: rgba(248, 113, 113, 0.16);
+}
+[data-theme="light"] .cell.cell-empty {
+  background: #fffbe8;
+}
+[data-theme="light"] .cell.cell-leave {
+  background: #fdeaea;
+}
+/* The fill-drag preview stays visible over the empty and leave shading. */
+.cell.fill-preview.cell-empty,
+.cell.fill-preview.cell-leave {
+  background: #7a7a7a1a;
+}
+[data-theme="light"] .cell.fill-preview.cell-empty,
+[data-theme="light"] .cell.fill-preview.cell-leave {
+  background: #ebebeb;
+}

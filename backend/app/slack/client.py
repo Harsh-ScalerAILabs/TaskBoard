@@ -4,6 +4,7 @@ import json
 import math
 import re
 from collections.abc import Callable
+from datetime import date
 from typing import Any, Protocol
 from urllib.parse import urlencode
 
@@ -33,24 +34,61 @@ def http_fetch(method: str, url: str, headers: dict, body: str | None) -> Respon
     return httpx.request(method, url, headers=headers, content=body, timeout=10)
 
 
+def escape(text: str) -> str:
+    """Slack mrkdwn treats &, < and > as control characters."""
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def long_date(day: str) -> str:
+    try:
+        return date.fromisoformat(day).strftime("%A, %-d %B %Y")
+    except ValueError:
+        return day
+
+
 def message_text(notification: dict) -> str:
-    was = (
-        f" (was {'Yes' if notification['oldPriority'] else 'No'})"
-        if notification["oldPriority"] != notification["newPriority"]
-        else ""
-    )
-    priority = "Yes — HIGH PRIORITY" if notification["newPriority"] else "No"
-    return (
-        f"Your task for {notification['day']} changed.\n\n"
-        f"Before: {notification['oldValue'] or 'Unassigned'}\n"
-        f"Now: {notification['newValue'] or 'Unassigned'}\n"
-        f"Priority: {priority}{was}\n\n"
-        f"Updated by {notification['actor']}\n"
-        f"Update ID: {notification['id']}"
-    )
+    """Plain summary: the notification preview and the fallback for clients without blocks."""
+    now = notification["newValue"] or "Unassigned"
+    return f"Your task for {long_date(notification['day'])} changed: {now}"
 
 
-def slack_client(token: str, fetcher: Fetcher = http_fetch) -> Callable[[dict], str]:
+def message_blocks(notification: dict, link: str = "") -> list[dict]:
+    """A small card: the date as the headline, the new task highlighted, the old one below.
+
+    Deliberately leaves out who made the change, priority and any ids.
+    """
+    before = notification["oldValue"]
+    now = notification["newValue"]
+    current = f">*{escape(now)}*" if now else ">_Nothing assigned for this day_"
+    previous = f"Previously  ~{escape(before)}~" if before else "Previously  _nothing assigned_"
+    blocks: list[dict] = [
+        {"type": "divider"},
+        {
+            "type": "header",
+            "text": {
+                "type": "plain_text",
+                "text": f":spiral_calendar_pad:  {long_date(notification['day'])}",
+                "emoji": True,
+            },
+        },
+        {"type": "section", "text": {"type": "mrkdwn", "text": "Your task has been updated"}},
+        {"type": "section", "text": {"type": "mrkdwn", "text": current}},
+        {"type": "context", "elements": [{"type": "mrkdwn", "text": previous}]},
+    ]
+    if link:
+        blocks += [
+            {"type": "divider"},
+            {
+                "type": "context",
+                "elements": [{"type": "mrkdwn", "text": f":link:  <{link}|Open TaskBoard>"}],
+            },
+        ]
+    return blocks
+
+
+def slack_client(
+    token: str, fetcher: Fetcher = http_fetch, link: str = ""
+) -> Callable[[dict], str]:
     def call(method: str, params: dict) -> dict:
         lookup = method == "users.lookupByEmail"
         url = f"https://slack.com/api/{method}" + (f"?{urlencode(params)}" if lookup else "")
@@ -104,8 +142,7 @@ def slack_client(token: str, fetcher: Fetcher = http_fetch) -> Callable[[dict], 
             {
                 "channel": channel,
                 "text": message_text(notification),
-                "mrkdwn": False,
-                "parse": "none",
+                "blocks": message_blocks(notification, link),
                 "unfurl_links": False,
                 "unfurl_media": False,
             },

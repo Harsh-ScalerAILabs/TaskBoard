@@ -88,7 +88,10 @@ export function attachResize(
     cols[index].style.width = `${sizes.columns[index]}px`;
     if (index === 0)
       wrapper.style.setProperty("--name-width", `${sizes.columns[0]}px`);
-    table!.style.width = `${sizes.columns.reduce((a, b) => a + b, 0)}px`;
+    // Only the columns on screen count: a shorter date range has fewer days.
+    table!.style.width = `${sizes.columns
+      .slice(0, cols.length)
+      .reduce((a, b) => a + b, 0)}px`;
     wrapper
       .querySelector(`[data-column-resize="${index}"]`)
       ?.setAttribute("aria-valuenow", String(sizes.columns[index]));

@@ -87,11 +87,14 @@ def test_slack_looks_up_exact_email_and_sends_a_private_plain_text_task_change(f
     assert json.loads(calls[1]["body"]) == {"users": "U123"}
     message = json.loads(calls[2]["body"])
     assert message["channel"] == "D456"
-    assert message["mrkdwn"] is False
-    assert "Before: Old task" in message["text"]
-    assert "Now: New task" in message["text"]
-    assert "Updated by Lead" in message["text"]
-    assert "Priority: Yes — HIGH PRIORITY" in message["text"]
+    assert message["text"] == "Your task for Thursday, 5 November 2026 changed: New task"
+    shown = json.dumps(message["blocks"])
+    assert [b["type"] for b in message["blocks"][:2]] == ["divider", "header"]
+    assert "Thursday, 5 November 2026" in message["blocks"][1]["text"]["text"]
+    assert "~Old task~" in shown and ">*New task*" in shown
+    # Not shown: who changed it, priority, or the update id.
+    for hidden in ("Lead", "riority", rows(sessions)[0].id):
+        assert hidden not in shown and hidden not in message["text"]
     assert rows(sessions)[0].status == "sent"
     assert deliver_next(sessions, send, 100000) is False
 
@@ -174,3 +177,122 @@ def test_priority_only_changes_notify_unchanged_priority_does_not_removal_is_rec
     assert len(events) == 2
     assert events[1].old_priority == 1
     assert events[1].new_priority == 0
+
+
+def test_recipient_allowlist_blocks_everyone_else_without_contacting_slack(fixture):
+    sessions, setup = fixture
+    people = setup("someone.else@scalerailabs.com")
+    queue(sessions, people, {}, [CELL], "Admin")
+
+    def must_not_call(_notification):
+        raise AssertionError("Slack must not be contacted for a recipient off the allowlist")
+
+    allowed = frozenset({"harsh.ranjan@scalerailabs.com"})
+    assert deliver_next(sessions, must_not_call, 100, allowed) is True
+    blocked = rows(sessions)[0]
+    assert (blocked.status, blocked.error) == ("blocked", "recipient_not_allowed")
+
+
+def test_recipient_on_the_allowlist_is_delivered(fixture):
+    sessions, setup = fixture
+    people = setup("Harsh.Ranjan@scalerailabs.com")
+    queue(sessions, people, {}, [CELL], "Admin")
+    sent = []
+    allowed = frozenset({"harsh.ranjan@scalerailabs.com"})
+    assert deliver_next(sessions, lambda n: sent.append(n["email"]) or "ts1", 100, allowed)
+    assert sent == ["harsh.ranjan@scalerailabs.com"]
+    assert rows(sessions)[0].status == "sent"
+
+
+def test_slack_stays_off_unless_sending_is_enabled():
+    from app.config import Settings
+
+    with_token = {"slack_bot_token": "xoxb-test", "_env_file": None}
+    assert Settings(**with_token).slack_ready is False
+    assert Settings(**with_token, slack_send_enabled=True).slack_ready is True
+    assert Settings(
+        slack_allowed_recipients=" A@x.com, b@x.com ", _env_file=None
+    ).slack_recipients == {
+        "a@x.com",
+        "b@x.com",
+    }
+
+
+def test_a_new_message_is_delivered_at_once_not_at_the_next_idle_check(fixture, monkeypatch):
+    import asyncio
+    import time
+
+    from app.slack import worker
+
+    sessions, setup = fixture
+    people = setup("harsh.ranjan@scalerailabs.com")
+    sent: list[float] = []
+    monkeypatch.setattr(worker, "slack_client", lambda *_a, **_k: lambda n: sent.append(1) or "ts")
+    monkeypatch.setattr(worker, "IDLE_SECONDS", 30)
+
+    async def scenario() -> float:
+        stop = worker.start_slack_worker(sessions, "xoxb-test")
+        await asyncio.sleep(0.3)  # the worker finds nothing and goes idle
+        queue(sessions, people, {}, [CELL], "Admin")
+        started = time.monotonic()
+        worker.wake()
+        while not sent and time.monotonic() - started < 5:
+            await asyncio.sleep(0.02)
+        stop()
+        return time.monotonic() - started
+
+    elapsed = asyncio.run(scenario())
+    assert sent == [1]
+    assert elapsed < 2  # well before the 30-second idle check
+
+
+def test_a_task_that_continues_from_the_previous_day_sends_nothing(fixture):
+    sessions, setup = fixture
+    people = setup("person@example.com")
+    monday = {"1:2026-11-02": "Crazyyyy"}
+    # Same task as the day before (any capitalisation or spacing): no message.
+    queue(
+        sessions, people, monday, [{"memberId": 1, "day": "2026-11-03", "value": " crazyyyy "}], "A"
+    )
+    assert count(sessions) == 0
+    # A different task from the day before is news.
+    queue(sessions, people, monday, [{"memberId": 1, "day": "2026-11-03", "value": "Docs"}], "A")
+    assert count(sessions) == 1
+    # Clearing a day is still a change worth telling.
+    queue(
+        sessions,
+        people,
+        {**monday, "1:2026-11-03": "Docs"},
+        [{"memberId": 1, "day": "2026-11-03", "value": ""}],
+        "A",
+    )
+    assert count(sessions) == 2
+
+
+def test_a_fill_across_days_only_notifies_the_first_day_of_the_run(fixture):
+    sessions, setup = fixture
+    people = setup("person@example.com")
+    fill = [{"memberId": 1, "day": f"2026-11-0{d}", "value": "AWS"} for d in (2, 3, 4, 5)]
+    queue(sessions, people, {}, fill, "A")
+    assert [r.day for r in rows(sessions)] == ["2026-11-02"]
+
+
+def test_a_new_person_is_told_about_their_very_first_task(fixture):
+    sessions, setup = fixture
+    people = setup("new.joiner@example.com")
+    # No history at all: the first task ever is news.
+    queue(sessions, people, {}, [{"memberId": 1, "day": "2026-11-23", "value": "Onboarding"}], "A")
+    first = rows(sessions)
+    assert len(first) == 1 and (first[0].old_value, first[0].new_value) == ("", "Onboarding")
+
+
+def test_a_new_task_after_a_different_one_is_always_news(fixture):
+    sessions, setup = fixture
+    people = setup("person@example.com")
+    history = {"1:2026-11-02": "AWS", "1:2026-11-03": "AWS"}
+    queue(sessions, people, history, [{"memberId": 1, "day": "2026-11-04", "value": "Evals"}], "A")
+    queue(sessions, people, history, [{"memberId": 1, "day": "2026-11-03", "value": "QA"}], "A")
+    assert [(r.day, r.new_value) for r in rows(sessions)] == [
+        ("2026-11-04", "Evals"),
+        ("2026-11-03", "QA"),
+    ]

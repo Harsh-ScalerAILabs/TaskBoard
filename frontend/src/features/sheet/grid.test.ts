@@ -7,6 +7,8 @@ import {
   weekOf,
   calendarDays,
   edgeSpeed,
+  daysBetween,
+  cellClipboardText,
 } from "./grid.ts";
 
 type Row = { id: number; teamId: number };
@@ -110,4 +112,18 @@ test("drag autoscroll moves only near edges and speeds up outside the grid", () 
   assert.ok(edgeSpeed(20, 0, 400) < 0);
   assert.equal(edgeSpeed(600, 0, 400), 18);
   assert.equal(edgeSpeed(-200, 0, 400), -18);
+});
+
+test("custom date ranges count whole days across months and years", () => {
+  assert.equal(daysBetween("2026-11-20", "2026-11-26"), 6);
+  assert.equal(daysBetween("2026-11-26", "2026-11-20"), -6);
+  assert.equal(daysBetween("2026-11-28", "2026-12-04"), 6);
+  assert.equal(daysBetween("2026-12-29", "2027-01-04"), 6);
+  assert.equal(daysBetween("2026-11-20", "2026-11-20"), 0);
+});
+
+test("a copied cell pastes back as one cell", () => {
+  assert.equal(cellClipboardText("AWS / Docs"), "AWS / Docs");
+  const tricky = 'Line one\nsays "hi"\twith tab';
+  assert.deepEqual(parseClipboard(cellClipboardText(tricky)), [[tricky]]);
 });

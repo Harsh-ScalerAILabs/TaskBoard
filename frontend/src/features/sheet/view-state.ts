@@ -5,12 +5,16 @@
 import { useSyncExternalStore } from "react";
 import type { Member, WorkspaceState } from "@/lib/types";
 
-export type Sort = "manual" | "az" | "load";
+export type Sort = "manual" | "az" | "za" | "load";
 export type View = {
   section: string;
   query: string;
   sort: Sort;
-  week: string;
+  /** First day shown, and how many days (1–7) from there. */
+  start: string;
+  span: number;
+  /** "Group matching tasks": people whose first task in the days shown is the
+   *  same sit together. Display only; nothing is moved or saved. */
   autoGroup: boolean;
   /** Bumped when browser-stored layout (row/column/tab order) changes. */
   layoutVersion: number;
@@ -31,8 +35,9 @@ let view: View = {
   section: "All teams",
   query: "",
   sort: "manual",
-  week: currentMonday(),
-  autoGroup: true,
+  start: currentMonday(),
+  span: 7,
+  autoGroup: false,
   layoutVersion: 0,
 };
 const listeners = new Set<() => void>();
@@ -86,17 +91,45 @@ export function saveViewLayout(userId: number, value: Layout) {
   bumpLayout();
 }
 
-export const days = (state: WorkspaceState, week: string) =>
-  viewLayout(state.user.id).columns.map((n) => dateAt(week, n));
+/** The longest range the sheet shows at once. */
+export const MAX_SPAN = 7;
+export const days = (start: string, span: number) =>
+  Array.from({ length: Math.min(Math.max(span, 1), MAX_SPAN) }, (_, i) =>
+    dateAt(start, i),
+  );
 
-export const taskList = (s: string) => [
-  ...new Set(
-    s
-      .split(/[/\n+]/)
-      .map((t) => t.trim())
-      .filter((t) => t && t !== "-" && t.toLowerCase() !== "leave"),
-  ),
-];
+/** Matches any of the workspace's leave words as whole words, ignoring case. */
+const leaveCache = new Map<string, RegExp>();
+export function leaveMatcher(words: string[] = ["leave"]): RegExp {
+  const key = words.join("\n");
+  let re = leaveCache.get(key);
+  if (!re) {
+    const alts = words
+      .filter(Boolean)
+      .map((w) =>
+        w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+"),
+      );
+    re = new RegExp(
+      `(?:^|[^\\p{L}\\p{N}])(?:${alts.join("|") || "leave"})(?=$|[^\\p{L}\\p{N}])`,
+      "iu",
+    );
+    leaveCache.set(key, re);
+  }
+  return re;
+}
+
+/** The tasks in a cell, without blanks, dashes or leave. */
+export const taskList = (s: string, leaveWords?: string[]) => {
+  const leave = leaveMatcher(leaveWords);
+  return [
+    ...new Set(
+      s
+        .split(/[/\n+]/)
+        .map((t) => t.trim())
+        .filter((t) => t && t !== "-" && !leave.test(t)),
+    ),
+  ];
+};
 
 // Admins edit everything; others only the categories an admin gave them edit access to.
 export const editable = (state: WorkspaceState, m: Member) =>
@@ -107,10 +140,15 @@ export const beforeJoin = (m: Member, d: string) =>
   Boolean(m.joinedOn && d < m.joinedOn);
 
 export function visibleRows(state: WorkspaceState, v: View): Member[] {
-  const dates = days(state, v.week);
+  const dates = days(v.start, v.span);
   const count = (m: Member) =>
     new Set(
-      dates.flatMap((d) => taskList(state.assignments[`${m.id}:${d}`] || "")),
+      dates.flatMap((d) =>
+        taskList(
+          state.assignments[`${m.id}:${d}`] || "",
+          state.settings?.leaveWords,
+        ),
+      ),
     ).size;
   const rows = state.members.filter(
     (m) =>
@@ -134,8 +172,34 @@ export function visibleRows(state: WorkspaceState, v: View): Member[] {
     );
   }
   if (v.sort === "az") rows.sort((a, b) => a.name.localeCompare(b.name));
+  if (v.sort === "za") rows.sort((a, b) => b.name.localeCompare(a.name));
   if (v.sort === "load")
     rows.sort((a, b) => count(b) - count(a) || a.name.localeCompare(b.name));
+  if (v.autoGroup) {
+    // Each person is grouped by their first task in the days shown (the
+    // earliest day that has one), ignoring capitalisation. Stable sort: the
+    // chosen order is kept inside each group. Groups follow their first
+    // appearance; people with no task in these days (or only leave) come last.
+    const key = (m: Member) => {
+      for (const d of dates) {
+        const tasks = taskList(
+          state.assignments[`${m.id}:${d}`] || "",
+          state.settings?.leaveWords,
+        );
+        if (tasks.length) return tasks.map((t) => t.toLowerCase()).join(" / ");
+      }
+      return "";
+    };
+    const rank = new Map<string, number>();
+    for (const m of rows) {
+      const k = key(m);
+      if (k && !rank.has(k)) rank.set(k, rank.size);
+    }
+    rows.sort(
+      (a, b) =>
+        (rank.get(key(a)) ?? rank.size) - (rank.get(key(b)) ?? rank.size),
+    );
+  }
   return rows;
 }
 

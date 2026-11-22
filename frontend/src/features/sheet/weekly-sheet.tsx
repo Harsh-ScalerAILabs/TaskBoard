@@ -13,12 +13,13 @@ import { useWorkspace } from "@/lib/workspace";
 import { CategoryTabs } from "./category-tabs";
 import { exportCsv } from "./export-csv";
 import { openPasswordForm } from "./forms";
-import { weekOf } from "./grid";
+import { daysBetween, weekOf } from "./grid";
+import { CellColorStyle } from "./cell-colors";
 import { SheetTable } from "./sheet-table";
+import { SlackHeldButton } from "./slack-held";
 import {
   dateAt,
   days,
-  saveViewLayout,
   setView,
   useView,
   visibleRows,
@@ -31,15 +32,29 @@ const shortDate = (d: string) =>
     day: "numeric",
   });
 
+let groupDefaultApplied = false;
+
 export function WeeklySheet({ initial }: { initial: WorkspaceState }) {
   const state = useWorkspace(initial);
   const view = useView();
   const admin = state.user.role === "admin";
   const rows = visibleRows(state, view),
-    dates = days(state, view.week);
+    // Weekends can be hidden in Settings.
+    dates = days(view.start, view.span).filter(
+      (d) =>
+        state.settings?.showWeekends !== false ||
+        ![0, 6].includes(new Date(d + "T12:00:00Z").getUTCDay()),
+    );
   const pickDate = useRef<HTMLButtonElement>(null);
   const calendar = useRef<CalendarHandle>(null);
   useMenuDismiss();
+  // "Group matching tasks" starts as the workspace default, once per visit.
+  useEffect(() => {
+    if (groupDefaultApplied) return;
+    groupDefaultApplied = true;
+    if (state.settings?.groupByDefault)
+      setView({ autoGroup: state.settings.groupByDefault });
+  }, [state.settings?.groupByDefault]);
   // Signed in: a sign-in error left in the address (from a stale attempt in
   // another tab) no longer applies, so drop it.
   useEffect(() => {
@@ -55,6 +70,7 @@ export function WeeklySheet({ initial }: { initial: WorkspaceState }) {
 
   return (
     <main className="sheet">
+      <CellColorStyle settings={state.settings} />
       <header>
         <h1 className="brand">
           {/* A full reload back to the All tab. */}
@@ -66,6 +82,7 @@ export function WeeklySheet({ initial }: { initial: WorkspaceState }) {
         </h1>
         <span className="spacer"></span>
         <ThemeToggle />
+        <SlackHeldButton state={state} />
         {admin && (
           <Link className="button" id="admin-dashboard" href="/admin">
             Admin dashboard
@@ -110,35 +127,23 @@ export function WeeklySheet({ initial }: { initial: WorkspaceState }) {
                 options={[
                   { value: "manual", label: "Manual order" },
                   { value: "az", label: "Name A–Z" },
+                  { value: "za", label: "Name Z–A" },
                   { value: "load", label: "Most tasks" },
                 ]}
               />
             </label>
-            {admin && (
-              <label className="toggle">
-                <input
-                  id="auto-group"
-                  type="checkbox"
-                  checked={view.autoGroup}
-                  onChange={(e) => setView({ autoGroup: e.target.checked })}
-                />{" "}
-                Group matching tasks
-              </label>
-            )}
-            <button
-              id="reset-layout"
-              onClick={() =>
-                saveViewLayout(state.user.id, {
-                  rows: [],
-                  columns: [0, 1, 2, 3, 4, 5, 6],
-                })
-              }
-            >
-              Reset my row order
-            </button>
+            <label className="toggle">
+              <input
+                id="auto-group"
+                type="checkbox"
+                checked={view.autoGroup}
+                onChange={(e) => setView({ autoGroup: e.target.checked })}
+              />{" "}
+              Group matching tasks
+            </label>
             <button
               id="export"
-              onClick={() => exportCsv(state, rows, dates, view.week)}
+              onClick={() => exportCsv(state, rows, dates, view.start)}
             >
               Export CSV
             </button>
@@ -150,33 +155,39 @@ export function WeeklySheet({ initial }: { initial: WorkspaceState }) {
         <div className="week">
           <button
             id="previous"
-            aria-label="Previous week"
-            onClick={() => setView({ week: dateAt(view.week, -7) })}
+            aria-label="Previous days"
+            onClick={() => setView({ start: dateAt(view.start, -view.span) })}
           >
             ‹
           </button>
           <button
             id="pick-date"
             ref={pickDate}
-            aria-label="Choose week from calendar"
+            aria-label="Choose dates from calendar"
             onClick={() => calendar.current?.toggle()}
           >
-            {shortDate(view.week)} – {shortDate(dateAt(view.week, 6))}
+            {view.span > 1
+              ? `${shortDate(view.start)} – ${shortDate(dateAt(view.start, view.span - 1))}`
+              : shortDate(view.start)}
           </button>
           <button
             id="next"
-            aria-label="Next week"
-            onClick={() => setView({ week: dateAt(view.week, 7) })}
+            aria-label="Next days"
+            onClick={() => setView({ start: dateAt(view.start, view.span) })}
           >
             ›
           </button>
         </div>
         <Calendar
-          mode="week"
+          mode="range"
           trigger={pickDate}
           handle={calendar}
-          value={view.week}
-          onPick={(day) => day && setView({ week: weekOf(day) })}
+          value={view.start}
+          rangeEnd={dateAt(view.start, view.span - 1)}
+          onPick={(day) => day && setView({ start: weekOf(day), span: 7 })}
+          onPickRange={(start, end) =>
+            setView({ start, span: daysBetween(start, end) + 1 })
+          }
           onOpenChange={(open) =>
             pickDate.current?.setAttribute("aria-expanded", String(open))
           }
@@ -188,9 +199,11 @@ export function WeeklySheet({ initial }: { initial: WorkspaceState }) {
         dates={dates}
         sort={view.sort}
         query={view.query}
-        autoGroup={view.autoGroup}
+        grouped={view.autoGroup}
+        // Grouping is display-only now: saves never move people between teams.
+        autoGroup={false}
       />
-      <SaveFooter autoGroup={view.autoGroup} />
+      <SaveFooter autoGroup={false} />
     </main>
   );
 }

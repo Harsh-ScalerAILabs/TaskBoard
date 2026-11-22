@@ -664,3 +664,93 @@ def test_activity_timeline_filters_search_pages_and_summary(client, database_url
     ]
     # A malformed cursor starts from the top rather than failing.
     assert api.data("activity?kind=cells&before=not-a-cursor", admin)["items"] == first["items"]
+
+
+def test_slack_messages_wait_for_an_admin_command_then_send_or_ignore(client, database_url):
+    api = Api(client)
+    admin = api.login("admin@example.test", "test-password-long")[1]
+    api.write("member", {"name": "Asha", "email": "asha@example.test", "teamId": 1}, admin)
+    asha = next(m for m in api.data("state", admin)["members"] if m["name"] == "Asha")["id"]
+    status = lambda: {k: api.data("state", admin)[k] for k in ("slackMode", "slackHeld")}  # noqa: E731
+    pending = lambda: [i["status"] for i in api.data("notifications", admin)["items"]]  # noqa: E731
+
+    assert status() == {"slackMode": "immediate", "slackHeld": 0}
+    assert api.write("settings/slack", {"mode": "sometimes"}, admin)[0] == 400
+    assert api.write("settings/slack", {"mode": "command"}, admin)[0] == 200
+    for day, task in (("2026-12-01", "AWS"), ("2026-12-03", "Docs")):
+        cell = {"memberId": asha, "day": day, "value": task}
+        assert api.write("cells", {"cells": [cell]}, admin)[0] == 200
+    # Held, not queued for delivery.
+    assert status() == {"slackMode": "command", "slackHeld": 2}
+    assert pending() == ["held", "held"]
+    held = api.data("notifications/held", admin)["items"]
+    assert [(i["name"], i["newValue"]) for i in held] == [("Asha", "AWS"), ("Asha", "Docs")]
+
+    # Only admins see or release held messages.
+    viewer_body = {"name": "V", "email": "v@example.test", "password": "viewer-password-long"}
+    api.write("users", {**viewer_body, "role": "viewer"}, admin)
+    viewer = api.login("v@example.test", "viewer-password-long")[1]
+    assert api.status("notifications/held", None, viewer) == 403
+    assert api.write("notifications/release", {"action": "send"}, viewer)[0] == 403
+    assert api.write("settings/slack", {"mode": "immediate"}, viewer)[0] == 403
+
+    # Ignore one, send the rest.
+    assert api.write("notifications/release", {"action": "maybe"}, admin)[0] == 400
+    ignore = {"action": "ignore", "ids": [held[1]["id"]]}
+    assert api.write("notifications/release", ignore, admin)[0] == 200
+    assert api.write("notifications/release", {"action": "send"}, admin)[0] == 200
+    assert sorted(pending()) == ["ignored", "pending"]
+    assert status()["slackHeld"] == 0
+
+    # Back to immediate: new changes go straight to the delivery queue.
+    assert api.write("settings/slack", {"mode": "immediate"}, admin)[0] == 200
+    cell = {"memberId": asha, "day": "2026-12-05", "value": "QA"}
+    assert api.write("cells", {"cells": [cell]}, admin)[0] == 200
+    assert pending().count("pending") == 2 and status()["slackHeld"] == 0
+
+
+def test_workspace_settings_defaults_save_validate_and_reach_everyone(client, database_url):
+    api = Api(client)
+    admin = api.login("admin@example.test", "test-password-long")[1]
+    defaults = api.data("state", admin)["settings"]
+    assert defaults == {
+        "colors": {
+            "empty": "#facc15",
+            "assigned": "",
+            "priority": "",
+            "leave": "#f87171",
+            "locked": "",
+        },
+        "leaveWords": ["leave"],
+        "showWeekends": True,
+        "groupByDefault": False,
+    }
+    for bad in (
+        {"colors": {"empty": "red"}},
+        {"colors": {"sparkle": "#ffffff"}},
+        {"leaveWords": []},
+        {"leaveWords": ["a,b"]},
+        {"showWeekends": "no"},
+        {},
+    ):
+        assert api.write("settings", bad, admin)[0] == 400, bad
+    change = {
+        "colors": {"empty": "#22C55E", "priority": "#a78bfa"},
+        "leaveWords": ["Leave", " OOO ", "sick", "leave"],
+        "showWeekends": False,
+    }
+    assert api.write("settings", change, admin)[0] == 200
+    saved = api.data("state", admin)["settings"]
+    assert saved["colors"]["empty"] == "#22c55e" and saved["colors"]["priority"] == "#a78bfa"
+    assert saved["colors"]["leave"] == "#f87171"  # untouched colours keep their value
+    assert saved["leaveWords"] == ["leave", "ooo", "sick"]
+    assert saved["showWeekends"] is False and saved["groupByDefault"] is False
+    # Resetting a colour to the built-in look.
+    assert api.write("settings", {"colors": {"priority": ""}}, admin)[0] == 200
+    assert api.data("state", admin)["settings"]["colors"]["priority"] == ""
+
+    viewer_body = {"name": "V", "email": "v@example.test", "password": "viewer-password-long"}
+    api.write("users", {**viewer_body, "role": "viewer"}, admin)
+    viewer = api.login("v@example.test", "viewer-password-long")[1]
+    assert api.data("state", viewer)["settings"]["leaveWords"] == ["leave", "ooo", "sick"]
+    assert api.write("settings", {"showWeekends": True}, viewer)[0] == 403

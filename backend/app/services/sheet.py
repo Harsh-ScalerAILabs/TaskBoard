@@ -11,6 +11,7 @@ from ..schemas import Body
 from ..slack.queue import queue_changes
 from ..utils.values import hashable_unique, is_int, js_len, truthy, valid_day
 from .grouping import destination
+from .notifications import holding
 from .workspace import assignments, members, next_position, priorities
 
 
@@ -90,7 +91,7 @@ def save_cells(db: Session, account: Account, body: Body) -> None:
                 .values(team_id=target, position=next_position())
             )
             moves.append({"memberId": member_id, "from": member["teamId"], "to": target})
-    queue_changes(db, rows, before, checked, account.name, before_priority)
+    queue_changes(db, rows, before, checked, account.name, before_priority, hold=holding(db))
     body["moves"] = moves
 
 

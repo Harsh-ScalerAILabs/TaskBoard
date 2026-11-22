@@ -15,9 +15,15 @@ from ..config import get_settings
 
 KINDS = {"cells": "kind='cell'", "fields": "kind='field'", "slack": "kind='cell' AND status='sent'"}
 # Recorded but not shown as field edits: cells appear from the queue, the rest is noise or private.
-HIDDEN_ACTIONS = ("/api/cells", "/api/notifications/retry", "/api/password", "local-import")
+HIDDEN_ACTIONS = (
+    "/api/cells",
+    "/api/notifications/retry",
+    "/api/notifications/release",
+    "/api/password",
+    "local-import",
+)
 # Per-person Slack outcomes; anything else names a workspace-wide delivery problem.
-PERSONAL_ERRORS = ("missing_email", "users_not_found", "cannot_dm_bot")
+PERSONAL_ERRORS = ("missing_email", "users_not_found", "cannot_dm_bot", "recipient_not_allowed")
 
 TIMELINE = """
 SELECT * FROM (

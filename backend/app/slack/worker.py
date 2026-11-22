@@ -27,10 +27,24 @@ BLOCKED = {
     "cannot_dm_bot",
 }
 LEASE_MS = 60000
+# Idle re-check; new messages wake the worker at once through wake().
+IDLE_SECONDS = 10
+
+_wake: asyncio.Event | None = None
+_loop: asyncio.AbstractEventLoop | None = None
+
+
+def wake() -> None:
+    """Deliver new messages now. Safe to call from any thread; a no-op when not running."""
+    if _wake is not None and _loop is not None and not _loop.is_closed():
+        _loop.call_soon_threadsafe(_wake.set)
 
 
 def deliver_next(
-    sessions: sessionmaker[Session], send: Callable[[dict], str], now: int | None = None
+    sessions: sessionmaker[Session],
+    send: Callable[[dict], str],
+    now: int | None = None,
+    allowed: frozenset[str] | None = None,
 ) -> bool:
     """Sends the oldest due message; False when nothing is due.
 
@@ -82,6 +96,10 @@ def deliver_next(
     if not EMAIL.fullmatch(job["email"]):
         finish(status="blocked", error="missing_email")
         return True
+    # Recipient allowlist: anyone not on it is never messaged or looked up in Slack.
+    if allowed is not None and job["email"].strip().lower() not in allowed:
+        finish(status="blocked", error="recipient_not_allowed")
+        return True
     try:
         ts = send(job)
     except Exception as error:
@@ -96,21 +114,42 @@ def deliver_next(
     return True
 
 
-def start_slack_worker(sessions: sessionmaker[Session], token: str) -> Callable[[], None]:
+def start_slack_worker(
+    sessions: sessionmaker[Session],
+    token: str,
+    allowed: frozenset[str] | None = None,
+    link: str = "",
+) -> Callable[[], None]:
     """Runs delivery in the background; returns a function that stops it."""
     if not token:
         return lambda: None
-    send = slack_client(token)
+    send = slack_client(token, link=link)
+    global _wake, _loop
+    _wake, _loop = asyncio.Event(), asyncio.get_running_loop()
+    event = _wake
 
     async def run() -> None:
-        await asyncio.sleep(1)
         while True:
+            event.clear()
             try:
-                worked = await to_thread.run_sync(deliver_next, sessions, send)
+                worked = await to_thread.run_sync(deliver_next, sessions, send, None, allowed)
             except Exception:
                 logger.error("Slack notification worker could not update its queue.")
                 worked = False
-            await asyncio.sleep(1.5 if worked else 10)
+            if worked:
+                # Keep going straight away while there is work (Slack rate limits still apply
+                # through each message's next_attempt).
+                continue
+            try:
+                await asyncio.wait_for(event.wait(), IDLE_SECONDS)
+            except TimeoutError:
+                pass
 
-    task = asyncio.get_running_loop().create_task(run())
-    return task.cancel
+    task = _loop.create_task(run())
+
+    def stop() -> None:
+        global _wake, _loop
+        task.cancel()
+        _wake = _loop = None
+
+    return stop

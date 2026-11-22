@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from "react";
-import { drafts, mutate, notice, setDraft } from "@/lib/mutations";
+import { drafts, mutate, notice, redo, setDraft, undo } from "@/lib/mutations";
 import type { Member, WorkspaceState } from "@/lib/types";
 import { openMemberForm } from "./forms";
 import {
@@ -18,6 +18,7 @@ import {
   parseClipboard,
   pasteCells,
   type GridCell,
+  cellClipboardText,
 } from "./grid";
 import { attachResize } from "./resize";
 import {
@@ -26,6 +27,7 @@ import {
   saveViewLayout,
   viewLayout,
   type Sort,
+  leaveMatcher,
 } from "./view-state";
 
 const joinLabel = (d: string) =>
@@ -49,6 +51,7 @@ export function SheetTable({
   dates,
   sort,
   query,
+  grouped,
   autoGroup,
 }: {
   state: WorkspaceState;
@@ -56,12 +59,12 @@ export function SheetTable({
   dates: string[];
   sort: Sort;
   query: string;
+  grouped: boolean;
   autoGroup: boolean;
 }) {
   const admin = state.user.role === "admin";
   const wrap = useRef<HTMLDivElement>(null);
   const heightHandle = useRef<HTMLDivElement>(null);
-  const columns = viewLayout(state.user.id).columns;
   // The latest render's values, read by document-level listeners.
   const live = useRef({ state, rows, dates, autoGroup });
   useLayoutEffect(() => {
@@ -252,7 +255,7 @@ export function SheetTable({
   const cellProps = {
     state,
     autoGroup,
-    onPaste(e: ClipboardEvent<HTMLInputElement>, m: Member, day: string) {
+    onPaste(e: ClipboardEvent<HTMLTextAreaElement>, m: Member, day: string) {
       const input = e.currentTarget,
         text = e.clipboardData.getData("text");
       if (!canEdit(m)) return;
@@ -271,7 +274,7 @@ export function SheetTable({
       drag.current.fill = {
         memberId: m.id,
         day,
-        value: cell.querySelector("input")!.value,
+        value: cell.querySelector("textarea")!.value,
         priority: Boolean(state.priorities?.[`${m.id}:${day}`]),
       };
       controls.current.previewFill(cell);
@@ -308,7 +311,7 @@ export function SheetTable({
                 ></span>
               </th>
               {dates.map((d, i) => (
-                <th key={d} data-day-column={columns[i]}>
+                <th key={d} data-day-column={i}>
                   {new Date(d + "T12:00:00").toLocaleDateString("en-US", {
                     weekday: "short",
                   })}{" "}
@@ -340,7 +343,7 @@ export function SheetTable({
                 <PersonCell
                   member={m}
                   canEdit={canEdit(m)}
-                  draggable={sort === "manual" && !query}
+                  draggable={sort === "manual" && !query && !grouped}
                   onDragStart={(e) => {
                     if (
                       (e.target as HTMLElement).closest("[data-row-resize]") ||
@@ -484,7 +487,7 @@ type CellProps = {
   state: WorkspaceState;
   autoGroup: boolean;
   onPaste: (
-    e: ClipboardEvent<HTMLInputElement>,
+    e: ClipboardEvent<HTMLTextAreaElement>,
     m: Member,
     day: string,
   ) => void;
@@ -494,7 +497,28 @@ type CellProps = {
   trackDrag: (e: { clientX: number; clientY: number }) => void;
 };
 
+// Browsers without CSS `field-sizing: content` get the same grow-to-fit from
+// the content height.
+const sizesItself =
+  typeof CSS !== "undefined" && CSS.supports("field-sizing", "content");
+function fitHeight(el: HTMLTextAreaElement) {
+  if (sizesItself) return;
+  el.style.height = "auto";
+  el.style.height = `${el.scrollHeight}px`;
+}
+
+// Empty cells are shaded yellow; any mention of leave (any capitalisation) red.
+// Empty cells, cells naming one of the workspace's leave words, and cells with a task
+// each get a class the workspace's cell colours (Settings) can tint.
+function cellTone(value: string, leaveWords?: string[]) {
+  if (!value.trim()) return " cell-empty";
+  return leaveMatcher(leaveWords).test(value)
+    ? " cell-leave"
+    : " cell-assigned";
+}
+
 function Cell({
+  state,
   member: m,
   day,
   canEdit,
@@ -507,7 +531,7 @@ function Cell({
   onEnter,
   trackDrag,
 }: CellProps) {
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   const key = `${m.id}:${day}`;
   const locked = beforeJoin(m, day);
   const shown = locked ? "" : (drafts.get(key) ?? value);
@@ -516,6 +540,7 @@ function Cell({
   useLayoutEffect(() => {
     const el = input.current;
     if (el && el.readOnly && el.value !== shown) el.value = shown;
+    if (el) fitHeight(el);
   });
   // Saves on the native change event (commit on blur or Enter), as before.
   const save = useRef(() => {});
@@ -547,9 +572,13 @@ function Cell({
         data-day={day}
         title={`${m.name} joined on ${joinLabel(m.joinedOn!)}`}
       >
-        <input
+        <textarea
           ref={input}
+          rows={1}
           tabIndex={-1}
+          // Locked: never focusable or editable, so no caret or outline.
+          readOnly
+          onMouseDown={(e) => e.preventDefault()}
           data-editable="false"
           aria-label={`${m.name} ${day}, before join date`}
           defaultValue=""
@@ -564,13 +593,14 @@ function Cell({
 
   return (
     <td
-      className={`cell ${priority ? "priority-cell" : ""}`}
+      className={`cell${priority ? " priority-cell" : ""}${cellTone(shown, state.settings?.leaveWords)}`}
       data-member={m.id}
       data-day={day}
       onPointerEnter={(e) => onEnter(e.currentTarget)}
     >
-      <input
+      <textarea
         ref={input}
+        rows={1}
         data-editable={String(canEdit)}
         title={`${priority ? "Priority · " : ""}${canEdit ? "Double-click to edit" : "Read-only"}`}
         aria-label={`${m.name} ${day}`}
@@ -587,22 +617,68 @@ function Cell({
         }}
         onInput={(e) => {
           const el = e.currentTarget;
+          fitHeight(el);
           if (el.readOnly) return;
           setDraft(key, el.value === value ? null : el.value);
         }}
         onKeyDown={(e) => {
           const el = e.currentTarget;
+          // A selected cell (clicked once, not being edited) works like a
+          // spreadsheet cell; while editing, keys edit the text as usual.
+          if (el.readOnly) {
+            const mod = e.metaKey || e.ctrlKey,
+              k = e.key.toLowerCase();
+            if (mod && k === "z") {
+              e.preventDefault();
+              void (e.shiftKey ? redo() : undo());
+              return;
+            }
+            if (mod && k === "y") {
+              e.preventDefault();
+              void redo();
+              return;
+            }
+            // Delete, Backspace or Cmd/Ctrl+Backspace clears the cell.
+            if (e.key === "Backspace" || e.key === "Delete") {
+              e.preventDefault();
+              if (canEdit && el.value)
+                mutate("cells", {
+                  cells: [{ memberId: m.id, day, value: "" }],
+                  autoGroup,
+                });
+              return;
+            }
+          }
           if (e.key === "Escape") {
             setDraft(key, null);
             el.value = value;
             el.blur();
           }
-          if (e.key === "Enter") {
+          // Enter saves, as before; Shift+Enter starts a new line in the cell.
+          if (e.key === "Enter" && !(e.shiftKey && !el.readOnly)) {
             e.preventDefault();
             if (!el.readOnly) el.blur();
           }
         }}
         onPaste={(e) => onPaste(e, m, day)}
+        // A selected cell copies its whole content, not just a text selection.
+        onCopy={(e) => {
+          const el = e.currentTarget;
+          if (!el.readOnly) return;
+          e.preventDefault();
+          e.clipboardData.setData("text/plain", cellClipboardText(el.value));
+        }}
+        onCut={(e) => {
+          const el = e.currentTarget;
+          if (!el.readOnly) return;
+          e.preventDefault();
+          e.clipboardData.setData("text/plain", cellClipboardText(el.value));
+          if (canEdit && el.value)
+            mutate("cells", {
+              cells: [{ memberId: m.id, day, value: "" }],
+              autoGroup,
+            });
+        }}
       />
       {canEdit ? (
         <button

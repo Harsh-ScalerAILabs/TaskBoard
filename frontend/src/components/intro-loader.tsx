@@ -1,64 +1,48 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element -- an animated webp that must restart each time. */
+/* eslint-disable @next/next/no-img-element -- animated webps, one per theme, switched in CSS. */
 import { useEffect, useState } from "react";
-import { readTheme } from "./theme-toggle";
 
 /**
- * Intro animation in the current theme. Plays once on the first load after
- * signing in (the API redirects to /?signed_in=1) and on a hard reload
- * (Cmd/Ctrl+Shift+R), which the root layout marks with data-intro.
+ * Intro animation in the current theme, on the first page after signing in and
+ * on a hard reload. The root layout decides on the server, so the overlay is in
+ * the first HTML and covers the page from the first paint. Both theme versions
+ * are rendered; CSS shows the one for the theme applied before paint.
  */
-// Decided once per page load (effects may run twice in development).
-let shouldPlay: boolean | null = null;
-function decide() {
-  if (shouldPlay !== null) return shouldPlay;
-  const params = new URLSearchParams(location.search),
-    signedIn = params.has("signed_in");
-  if (signedIn) {
-    params.delete("signed_in");
-    history.replaceState(
-      history.state,
-      "",
-      location.pathname + (params.size ? "?" + params : "") + location.hash,
-    );
-  }
-  shouldPlay = signedIn || document.documentElement.dataset.intro === "1";
-  delete document.documentElement.dataset.intro;
-  return shouldPlay;
-}
-
-export function IntroLoader() {
-  const [play, setPlay] = useState<{ src: string; done: boolean } | null>(null);
+export function IntroLoader({ play }: { play: boolean }) {
+  const [phase, setPhase] = useState<"show" | "done" | null>(
+    play ? "show" : null,
+  );
   useEffect(() => {
-    if (!decide()) return;
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches,
-      hold = reduce ? 300 : 1400;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the URL and DOM once on mount.
-    setPlay({
-      src: `/assets/loader-${readTheme()}.webp?t=${Date.now()}`,
-      done: false,
-    });
-    const fade = setTimeout(
-      () => setPlay((p) => (p ? { ...p, done: true } : p)),
-      hold,
-    );
-    const remove = setTimeout(() => {
-      setPlay(null);
-      shouldPlay = false;
-    }, hold + 400);
+    // The sign-in marker has done its job; keep it out of the address bar.
+    const params = new URLSearchParams(location.search);
+    if (params.has("signed_in")) {
+      params.delete("signed_in");
+      history.replaceState(
+        history.state,
+        "",
+        location.pathname + (params.size ? "?" + params : "") + location.hash,
+      );
+    }
+    if (!play) return;
+    const hold = matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? 300
+      : 1400;
+    const fade = setTimeout(() => setPhase("done"), hold);
+    const remove = setTimeout(() => setPhase(null), hold + 400);
     return () => {
       clearTimeout(fade);
       clearTimeout(remove);
     };
-  }, []);
-  if (!play) return null;
+  }, [play]);
+  if (!phase) return null;
   return (
     <div
-      className={`signin-loader${play.done ? " done" : ""}`}
+      className={`signin-loader${phase === "done" ? " done" : ""}`}
       aria-hidden="true"
     >
-      <img src={play.src} alt="" />
+      <img className="loader-on-dark" src="/assets/loader-dark.webp" alt="" />
+      <img className="loader-on-light" src="/assets/loader-light.webp" alt="" />
     </div>
   );
 }

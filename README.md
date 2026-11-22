@@ -56,7 +56,7 @@ A fresh database starts with Devs, QA, MultiRL, Evals, Platform, Enterprise Data
 
 Open **Admin dashboard → Access** to see permissions. Admins manage an explicit admin list: grant access to an existing account, create an admin account, or remove admin access. Everyone else is Non-admin by default; non-admins do not need a separate access entry. Non-admins can see their own account and permissions. The server rejects non-admin workspace writes, including requests from legacy lead accounts; users may still change their own password.
 
-Non-admins can drag names to reorder rows and resize the table. Day columns always stay in calendar order. These preferences are stored per account in the current browser and never change shared task data. Use **Reset my row order** in the View menu to restore the default order. Admin row reordering still updates shared order.
+Non-admins can drag names to reorder rows and resize the table. Day columns always stay in calendar order. These preferences are stored per account in the current browser and never change shared task data. Admin row reordering still updates shared order.
 
 ## Spreadsheet controls
 
@@ -129,7 +129,7 @@ To enable delivery:
 
 1. Create/install a Slack app in the employees’ workspace with bot scopes `users:read.email`, `im:write`, and `chat:write` (include `users:read` if required by your app’s email-scope configuration). Reinstall the app after changing scopes.
 2. Set its Bot User OAuth Token as `SLACK_BOT_TOKEN` in `backend/.env` (or the API's environment). Keep it in a secret manager or your local shell environment, never in source code or chat.
-3. Restart the API. Open **Admin dashboard → Activity** to see connection configuration, pending/sent/blocked/failed counts, and recent delivery statuses.
+3. Set `SLACK_SEND_ENABLED=1` (sending is off by default, even with a token) and, to limit who can be messaged, `SLACK_ALLOWED_RECIPIENTS` to a comma-separated list of emails; anyone else's change is marked blocked as `recipient_not_allowed` and Slack is never contacted for them. Restart the API. Open **Admin dashboard → Activity** to see connection configuration, pending/sent/blocked/failed counts, and recent delivery statuses.
 4. Ensure each employee’s email exactly matches their Slack account email. Use the pencil beside a person’s name to correct it. For a blocked notification, correct the email or Slack configuration and click Retry. Retry uses the employee’s current email.
 
 The current environment has no Slack bot token, so live delivery has not been verified. Queued notifications remain in the database while Slack is unconfigured and are delivered once the server starts with a token. They include changes made before connection; the initial screenshot import is not broadcast.

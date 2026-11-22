@@ -14,7 +14,7 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
-import { calendarDays, weekOf } from "@/features/sheet/grid";
+import { calendarDays, daysBetween, weekOf } from "@/features/sheet/grid";
 import { closeOnPageMove, recentlyClosed } from "./popover";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -72,20 +72,29 @@ function Chevron() {
 export type CalendarHandle = { toggle: () => void };
 
 /** The popover. `trigger` is the button it opens from. */
+/** Longest range "range" mode allows, in days. */
+const MAX_RANGE = 7;
+
 export function Calendar({
   mode = "day",
   trigger,
   value,
+  rangeEnd,
   clearable = false,
   onPick,
+  onPickRange,
   onOpenChange,
   handle,
 }: {
-  mode?: "day" | "week";
+  /** "range": click a first and a last day (up to 7 days). */
+  mode?: "day" | "week" | "range";
   trigger: RefObject<HTMLElement | null>;
   value: string;
+  /** Last day of the current range (range mode). */
+  rangeEnd?: string;
   clearable?: boolean;
   onPick: (day: string) => void;
+  onPickRange?: (start: string, end: string) => void;
   onOpenChange?: (open: boolean) => void;
   handle: Ref<CalendarHandle>;
 }) {
@@ -93,6 +102,10 @@ export function Calendar({
   const [container, setContainer] = useState<Element | null>(null);
   const [view, setView] = useState({ month: "", focusDay: "", open: false });
   const focusNext = useRef(false);
+  // Range mode: the first day clicked, and the day under the pointer.
+  const [anchor, setAnchor] = useState<string | null>(null);
+  const [hover, setHover] = useState<string | null>(null);
+  const [capped, setCapped] = useState(false);
 
   useLayoutEffect(() => {
     // The portal target is only known once the trigger is in the document.
@@ -133,7 +146,7 @@ export function Calendar({
     const left = Math.max(
       8,
       Math.min(
-        r.left + (mode === "week" ? (r.width - w) / 2 : 0),
+        r.left + (mode !== "day" ? (r.width - w) / 2 : 0),
         innerWidth - w - 8,
       ),
     );
@@ -164,6 +177,9 @@ export function Calendar({
       if (recentlyClosed(pop.current)) return;
       const focusDay = value || today();
       setView({ month: focusDay.slice(0, 7), focusDay, open: true });
+      setAnchor(null);
+      setHover(null);
+      setCapped(false);
       pop.current?.showPopover();
       onOpenChange?.(true);
       requestAnimationFrame(() =>
@@ -174,8 +190,28 @@ export function Calendar({
     },
   }));
 
+  /** A range from the anchor towards `day`, at most MAX_RANGE days long. */
+  function rangeTo(from: string, day: string): [string, string, boolean] {
+    const gap = daysBetween(from, day);
+    if (Math.abs(gap) < MAX_RANGE)
+      return gap < 0 ? [day, from, false] : [from, day, false];
+    return gap < 0
+      ? [addDays(from, -(MAX_RANGE - 1)), from, true]
+      : [from, addDays(from, MAX_RANGE - 1), true];
+  }
+
   function pick(day: string) {
-    onPick(day);
+    if (mode === "range" && day) {
+      if (!anchor) {
+        setAnchor(day);
+        setCapped(false);
+        return;
+      }
+      const [start, end] = rangeTo(anchor, day);
+      onPickRange?.(start, end);
+      setAnchor(null);
+      setHover(null);
+    } else onPick(day);
     close();
     trigger.current?.focus();
   }
@@ -216,7 +252,21 @@ export function Calendar({
   }
 
   const selected = (day: string) =>
-    Boolean(value) && (mode === "week" ? weekOf(day) === value : day === value);
+    mode === "range"
+      ? inRange(day)
+      : Boolean(value) &&
+        (mode === "week" ? weekOf(day) === value : day === value);
+  // Range mode shows the range being picked (anchor to pointer), or the
+  // current one.
+  const [rangeStart, rangeLast] =
+    mode !== "range"
+      ? ["", ""]
+      : anchor
+        ? rangeTo(anchor, hover ?? anchor)
+        : [value, rangeEnd ?? value];
+  function inRange(day: string) {
+    return Boolean(rangeStart) && day >= rangeStart && day <= rangeLast;
+  }
   const now = today();
 
   return container
@@ -226,7 +276,13 @@ export function Calendar({
           className="datepicker"
           popover="auto"
           role="dialog"
-          aria-label={mode === "week" ? "Choose a week" : "Choose a date"}
+          aria-label={
+            mode === "range"
+              ? "Choose up to 7 days"
+              : mode === "week"
+                ? "Choose a week"
+                : "Choose a date"
+          }
           onKeyDown={keydown}
         >
           {view.open && (
@@ -278,9 +334,20 @@ export function Calendar({
                     day.slice(0, 7) !== view.month && "dp-out",
                     day === now && "dp-today",
                     sel && "dp-selected",
-                    sel && mode === "week" && "dp-in-week",
-                    sel && mode === "week" && col === 0 && "dp-week-start",
-                    sel && mode === "week" && col === 6 && "dp-week-end",
+                    sel && mode !== "day" && "dp-in-week",
+                    // Week: caps on Monday and Sunday. Range: caps only on
+                    // its first and last day; rows it wraps across are just
+                    // rounded.
+                    sel &&
+                      (mode === "week" ? col === 0 : day === rangeStart) &&
+                      mode !== "day" &&
+                      "dp-week-start",
+                    sel &&
+                      (mode === "week" ? col === 6 : day === rangeLast) &&
+                      mode !== "day" &&
+                      "dp-week-end",
+                    sel && mode === "range" && col === 0 && "dp-row-start",
+                    sel && mode === "range" && col === 6 && "dp-row-end",
                   ]
                     .filter(Boolean)
                     .join(" ");
@@ -294,20 +361,40 @@ export function Calendar({
                       aria-label={dayLabel(day)}
                       aria-pressed={sel}
                       onClick={() => pick(day)}
+                      onPointerEnter={() => {
+                        if (mode !== "range" || !anchor) return;
+                        setHover(day);
+                        setCapped(rangeTo(anchor, day)[2]);
+                      }}
                     >
                       {Number(day.slice(-2))}
                     </button>
                   );
                 })}
               </div>
+              {mode === "range" && (
+                <p className="dp-hint" aria-live="polite">
+                  {capped
+                    ? "Up to 7 days: the range stops at 7."
+                    : anchor
+                      ? "Now pick the last day."
+                      : "Pick the first day, then the last (up to 7 days)."}
+                </p>
+              )}
               <div className="dp-foot">
                 <button
                   type="button"
                   className="dp-link"
                   data-today
-                  onClick={() => pick(today())}
+                  onClick={() => {
+                    if (mode !== "range") return pick(today());
+                    const monday = weekOf(today());
+                    onPickRange?.(monday, addDays(monday, 6));
+                    close();
+                    trigger.current?.focus();
+                  }}
                 >
-                  {mode === "week" ? "This week" : "Today"}
+                  {mode === "day" ? "Today" : "This week"}
                 </button>
                 {clearable && (
                   <button

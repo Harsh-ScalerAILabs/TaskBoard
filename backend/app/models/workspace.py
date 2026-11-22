@@ -7,6 +7,7 @@ from sqlalchemy import (
     Text,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .base import Base
@@ -97,3 +98,11 @@ class Meta(Base):
     __tablename__ = "meta"
     key: Mapped[str] = mapped_column(Text, primary_key=True)
     value: Mapped[int] = mapped_column(Integer)
+
+
+class WorkspaceSetting(Base):
+    """One workspace-wide setting; the value is JSON so each setting keeps its own shape."""
+
+    __tablename__ = "workspace_settings"
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    value: Mapped[object] = mapped_column(JSONB)

@@ -21,7 +21,13 @@ async def lifespan(_app: FastAPI):
         migrate.upgrade(get_engine())
     with session_factory().begin() as db:
         ensure_first_admin(db)
-    stop = start_slack_worker(session_factory(), settings.slack_bot_token.get_secret_value())
+    # The worker runs only when sending is explicitly enabled and a token is set.
+    stop = start_slack_worker(
+        session_factory(),
+        settings.slack_bot_token.get_secret_value() if settings.slack_ready else "",
+        settings.slack_recipients,
+        settings.public_origin,
+    )
     try:
         yield
     finally:

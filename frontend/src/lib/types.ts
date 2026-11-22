@@ -36,6 +36,12 @@ export type WorkspaceState = {
   designations?: Designation[];
   employmentTypes?: EmploymentType[];
   categoryEditors?: Record<string, string[]>;
+  /** Workspace settings everyone's sheet follows. */
+  settings?: WorkspaceSettings;
+  /** Admins only: whether Slack messages go out at once or wait for a command. */
+  slackMode?: "immediate" | "command";
+  /** Admins only: messages waiting for Send or Ignore. */
+  slackHeld?: number;
   pinnedSections?: string[];
   editableSections?: string[] | null;
   sections: string[];
@@ -133,4 +139,25 @@ export type ActivityPage = {
   failures?: { reason: string; count: number }[];
   missingEmails?: number;
   oldestWaiting?: string | null;
+};
+
+/** A Slack message held until an admin sends or ignores it. */
+export type HeldMessage = {
+  id: string;
+  name: string;
+  email: string;
+  day: string;
+  oldValue: string;
+  newValue: string;
+  created: string;
+};
+
+export type CellColorKey =
+  "empty" | "assigned" | "priority" | "leave" | "locked";
+/** Workspace-wide settings. A colour of "" means the built-in look. */
+export type WorkspaceSettings = {
+  colors: Record<CellColorKey, string>;
+  leaveWords: string[];
+  showWeekends: boolean;
+  groupByDefault: boolean;
 };

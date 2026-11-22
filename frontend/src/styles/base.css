@@ -183,27 +183,34 @@ td:last-child {
 .person-name {
   font-size: 12px;
 }
-.cell input {
+.cell textarea {
   display: block;
   width: 100%;
-  height: 40px;
+  min-height: 40px;
   border: 0;
   border-radius: 0;
   background: transparent;
-  padding: 0 12px;
+  /* Wraps and grows with its tasks; the row grows to its tallest cell. */
+  padding: 11px 12px;
+  line-height: 18px;
   color: #c6c6c6;
+  font: inherit;
   font-size: 12px;
-  text-overflow: ellipsis;
+  resize: none;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  field-sizing: content;
 }
-.cell input:focus {
+.cell textarea:focus {
   outline: 1px solid #8a8a8a;
   outline-offset: -1px;
 }
-.cell input:read-only {
+.cell textarea:read-only {
   color: #939393;
   cursor: default;
 }
-.cell input::placeholder {
+.cell textarea::placeholder {
   color: #4b4b4b;
 }
 .fill {
@@ -436,12 +443,12 @@ dialog p {
 .week #pick-date:hover {
   background: #262626;
 }
-.cell input[data-editable="true"] {
+.cell textarea[data-editable="true"] {
   color: #c6c6c6;
   cursor: default;
   padding-right: 32px;
 }
-.cell input[data-editable="true"]:not(:read-only) {
+.cell textarea[data-editable="true"]:not(:read-only) {
   cursor: text;
   background: #8a8a8a0c;
 }
@@ -616,19 +623,19 @@ dialog p {
 [data-theme="light"] .person {
   background: #ffffff;
 }
-[data-theme="light"] .cell input,
-[data-theme="light"] .cell input[data-editable="true"] {
+[data-theme="light"] .cell textarea,
+[data-theme="light"] .cell textarea[data-editable="true"] {
   background: transparent;
   color: #363636;
   border: 0;
 }
-[data-theme="light"] .cell input:read-only:not([data-editable="true"]) {
+[data-theme="light"] .cell textarea:read-only:not([data-editable="true"]) {
   color: #676767;
 }
-[data-theme="light"] .cell input::placeholder {
+[data-theme="light"] .cell textarea::placeholder {
   color: #9c9c9c;
 }
-[data-theme="light"] .cell input[data-editable="true"]:not(:read-only) {
+[data-theme="light"] .cell textarea[data-editable="true"]:not(:read-only) {
   background: #f7f7f7;
 }
 [data-theme="light"] .cell.fill-preview {
@@ -728,7 +735,7 @@ h1 {
   font-weight: 900;
   -webkit-text-stroke: 0.2px currentColor;
 }
-.cell input {
+.cell textarea {
   font-weight: 550;
 }
 th,

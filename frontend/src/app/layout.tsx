@@ -26,19 +26,17 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  // A hard reload (Cmd/Ctrl+Shift+R) asks to bypass the cache with no-cache;
-  // a normal reload sends max-age=0. That page plays the intro animation.
+  // The intro plays on the first page after signing in (marked by the request
+  // guard) and on a hard reload (Cmd/Ctrl+Shift+R), which asks to bypass the
+  // cache with no-cache; a normal reload sends max-age=0. It is decided here so
+  // the intro is part of the first paint, before any script runs.
   const request = await headers();
   const hardReload = /no-cache/i.test(
     `${request.get("cache-control") ?? ""} ${request.get("pragma") ?? ""}`,
   );
+  const intro = hardReload || request.get("x-taskboard-intro") === "1";
   return (
-    <html
-      lang="en"
-      data-theme="dark"
-      data-intro={hardReload ? "1" : undefined}
-      suppressHydrationWarning
-    >
+    <html lang="en" data-theme="dark" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
@@ -47,7 +45,7 @@ export default async function RootLayout({
           {children}
           <DialogHost />
           <Notice />
-          <IntroLoader />
+          <IntroLoader play={intro} />
         </Providers>
       </body>
     </html>

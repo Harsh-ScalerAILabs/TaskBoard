@@ -24,6 +24,19 @@ from ..schemas import Body
 from ..utils.records import plain, to_json
 from ..utils.values import is_int
 
+
+def workspace_settings(db: Session) -> dict:
+    from .settings import read
+
+    return read(db)
+
+
+def slack_mode(db: Session) -> dict:
+    from .notifications import slack_mode as mode
+
+    return mode(db)
+
+
 MEMBER_COLUMNS = (
     Member.id.label("id"),
     Member.name.label("name"),
@@ -154,6 +167,7 @@ def state(db: Session, account: Account) -> dict:
             "designations": designations(db),
             "employmentTypes": employment_types(db),
             "categoryEditors": category_editors(db),
+            **slack_mode(db),
         }
         if account.is_admin
         else {}
@@ -165,6 +179,8 @@ def state(db: Session, account: Account) -> dict:
             "allowedDomain": settings.allowed_domain,
             **admin,
             "pinnedSections": pinned_sections(db),
+            # Everyone's sheet follows the workspace settings (colours, leave words, layout).
+            "settings": workspace_settings(db),
             "editableSections": None if account.is_admin else account.edit_sections,
             "sections": categories(db),
             "source": source_info(db),

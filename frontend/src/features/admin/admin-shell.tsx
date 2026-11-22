@@ -16,6 +16,7 @@ const TABS = [
   ["/admin/types", "Types"],
   ["/admin/access", "Access"],
   ["/admin/activity", "Activity"],
+  ["/admin/settings", "Settings"],
 ] as const;
 
 /** The admin dashboard: same header as the weekly page, sections as tabs. */

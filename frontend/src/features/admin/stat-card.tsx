@@ -56,6 +56,10 @@ export function StatCard({ card, tip }: { card: ReactNode; tip: Tip }) {
 }
 
 const SLACK_REASONS: Record<string, [string, string]> = {
+  recipient_not_allowed: [
+    "Not on the allowed list",
+    "Only addresses in SLACK_ALLOWED_RECIPIENTS are messaged. Nothing was sent to this person.",
+  ],
   missing_email: [
     "No email on their profile",
     "Add their work email with Edit on Team members, then press Retry.",

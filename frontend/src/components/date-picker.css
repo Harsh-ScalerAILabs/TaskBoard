@@ -214,3 +214,23 @@
     transition: none;
   }
 }
+/* Range mode: what to click next, and the 7-day limit. */
+.dp-hint {
+  margin: 8px 2px 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #8a8a8a;
+}
+[data-theme="light"] .dp-hint {
+  color: #6b6b6b;
+}
+/* A range wrapping onto the next calendar row keeps a rounded band edge. */
+.datepicker .dp-in-week.dp-row-start:not(.dp-week-start) {
+  border-radius: 9px 0 0 9px;
+}
+.datepicker .dp-in-week.dp-row-end:not(.dp-week-end) {
+  border-radius: 0 9px 9px 0;
+}
+.datepicker .dp-week-start.dp-week-end {
+  border-radius: 9px;
+}

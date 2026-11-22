@@ -10,6 +10,7 @@ from .workspace import (
     Meta,
     Priority,
     Team,
+    WorkspaceSetting,
 )
 
 __all__ = [
@@ -26,4 +27,5 @@ __all__ = [
     "Priority",
     "Team",
     "User",
+    "WorkspaceSetting",
 ]

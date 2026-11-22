@@ -47,3 +47,8 @@ def get_db() -> Generator[Session]:
             session.rollback()
             raise
         session.commit()
+        # A committed task change: deliver its Slack message now, not at the next poll.
+        if session.info.pop("slack_queued", False):
+            from .slack.worker import wake
+
+            wake()
