@@ -119,8 +119,8 @@ export function leaveMatcher(words: string[] = ["leave"]): RegExp {
 }
 
 /** The tasks in a cell, without blanks, dashes or leave. */
-export const taskList = (s: string, leaveWords?: string[]) => {
-  const leave = leaveMatcher(leaveWords);
+export const taskList = (s: string) => {
+  const leave = leaveMatcher();
   return [
     ...new Set(
       s
@@ -143,12 +143,7 @@ export function visibleRows(state: WorkspaceState, v: View): Member[] {
   const dates = days(v.start, v.span);
   const count = (m: Member) =>
     new Set(
-      dates.flatMap((d) =>
-        taskList(
-          state.assignments[`${m.id}:${d}`] || "",
-          state.settings?.leaveWords,
-        ),
-      ),
+      dates.flatMap((d) => taskList(state.assignments[`${m.id}:${d}`] || "")),
     ).size;
   const rows = state.members.filter(
     (m) =>
@@ -182,10 +177,7 @@ export function visibleRows(state: WorkspaceState, v: View): Member[] {
     // appearance; people with no task in these days (or only leave) come last.
     const key = (m: Member) => {
       for (const d of dates) {
-        const tasks = taskList(
-          state.assignments[`${m.id}:${d}`] || "",
-          state.settings?.leaveWords,
-        );
+        const tasks = taskList(state.assignments[`${m.id}:${d}`] || "");
         if (tasks.length) return tasks.map((t) => t.toLowerCase()).join(" / ");
       }
       return "";

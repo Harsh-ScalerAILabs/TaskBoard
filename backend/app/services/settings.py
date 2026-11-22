@@ -21,12 +21,10 @@ DEFAULTS: dict = {
         "leave": "#f87171",
         "locked": "",
     },
-    "leaveWords": ["leave"],
     "showWeekends": True,
     "groupByDefault": False,
 }
 HEX = re.compile(r"#[0-9a-f]{6}")
-WORD = re.compile(r"[^\s,][^,]{0,29}")
 
 
 def read(db: Session) -> dict:
@@ -35,7 +33,6 @@ def read(db: Session) -> dict:
     colors = {**DEFAULTS["colors"], **(saved.get("colors") or {})}
     return {
         "colors": {k: colors[k] for k in COLOR_KEYS},
-        "leaveWords": saved.get("leaveWords", DEFAULTS["leaveWords"]),
         "showWeekends": saved.get("showWeekends", DEFAULTS["showWeekends"]),
         "groupByDefault": saved.get("groupByDefault", DEFAULTS["groupByDefault"]),
     }
@@ -55,21 +52,6 @@ def _colors(value) -> dict:
     return clean
 
 
-def _words(value) -> list[str]:
-    if not isinstance(value, list) or len(value) > 20:
-        raise fail(400, "Give up to 20 leave words")
-    words: list[str] = []
-    for word in value:
-        word = " ".join(str(word).split()).lower() if isinstance(word, str) else ""
-        if not WORD.fullmatch(word):
-            raise fail(400, "Leave words must be 1–30 characters, without commas")
-        if word not in words:
-            words.append(word)
-    if not words:
-        raise fail(400, "Keep at least one leave word")
-    return words
-
-
 def save(db: Session, account: Account, body: Body) -> None:
     """Saves the settings present in the body; anything left out stays as it is."""
     require_admin(account)
@@ -77,8 +59,6 @@ def save(db: Session, account: Account, body: Body) -> None:
     if "colors" in body:
         current = read(db)["colors"]
         updates["colors"] = {**current, **_colors(body["colors"])}
-    if "leaveWords" in body:
-        updates["leaveWords"] = _words(body["leaveWords"])
     for flag in ("showWeekends", "groupByDefault"):
         if flag in body:
             if not isinstance(body[flag], bool):

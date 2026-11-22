@@ -40,8 +40,10 @@
   }
 }
 /* Spreadsheet resize edges. Width and height preferences are local to this browser. */
+/* Fill the width: with fewer days (weekends hidden, a short range) the columns stretch
+   instead of leaving an empty gap; wider tables still scroll. */
 .table-wrap table {
-  min-width: 0;
+  min-width: 100%;
 }
 .table-wrap tbody td {
   height: var(--row-height, 40px);

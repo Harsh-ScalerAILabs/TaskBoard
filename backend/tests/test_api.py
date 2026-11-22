@@ -721,29 +721,25 @@ def test_workspace_settings_defaults_save_validate_and_reach_everyone(client, da
             "leave": "#f87171",
             "locked": "",
         },
-        "leaveWords": ["leave"],
         "showWeekends": True,
         "groupByDefault": False,
     }
     for bad in (
         {"colors": {"empty": "red"}},
         {"colors": {"sparkle": "#ffffff"}},
-        {"leaveWords": []},
-        {"leaveWords": ["a,b"]},
         {"showWeekends": "no"},
         {},
     ):
         assert api.write("settings", bad, admin)[0] == 400, bad
     change = {
         "colors": {"empty": "#22C55E", "priority": "#a78bfa"},
-        "leaveWords": ["Leave", " OOO ", "sick", "leave"],
         "showWeekends": False,
     }
     assert api.write("settings", change, admin)[0] == 200
     saved = api.data("state", admin)["settings"]
     assert saved["colors"]["empty"] == "#22c55e" and saved["colors"]["priority"] == "#a78bfa"
     assert saved["colors"]["leave"] == "#f87171"  # untouched colours keep their value
-    assert saved["leaveWords"] == ["leave", "ooo", "sick"]
+    assert "leaveWords" not in saved
     assert saved["showWeekends"] is False and saved["groupByDefault"] is False
     # Resetting a colour to the built-in look.
     assert api.write("settings", {"colors": {"priority": ""}}, admin)[0] == 200
@@ -752,5 +748,5 @@ def test_workspace_settings_defaults_save_validate_and_reach_everyone(client, da
     viewer_body = {"name": "V", "email": "v@example.test", "password": "viewer-password-long"}
     api.write("users", {**viewer_body, "role": "viewer"}, admin)
     viewer = api.login("v@example.test", "viewer-password-long")[1]
-    assert api.data("state", viewer)["settings"]["leaveWords"] == ["leave", "ooo", "sick"]
+    assert api.data("state", viewer)["settings"]["showWeekends"] is False
     assert api.write("settings", {"showWeekends": True}, viewer)[0] == 403

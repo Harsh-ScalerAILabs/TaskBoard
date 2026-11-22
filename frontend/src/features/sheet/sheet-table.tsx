@@ -507,18 +507,14 @@ function fitHeight(el: HTMLTextAreaElement) {
   el.style.height = `${el.scrollHeight}px`;
 }
 
-// Empty cells are shaded yellow; any mention of leave (any capitalisation) red.
-// Empty cells, cells naming one of the workspace's leave words, and cells with a task
-// each get a class the workspace's cell colours (Settings) can tint.
-function cellTone(value: string, leaveWords?: string[]) {
+// Empty cells, cells mentioning leave (any capitalisation) and cells with a task each
+// get a class the workspace's cell colours (Settings) can tint.
+function cellTone(value: string) {
   if (!value.trim()) return " cell-empty";
-  return leaveMatcher(leaveWords).test(value)
-    ? " cell-leave"
-    : " cell-assigned";
+  return leaveMatcher().test(value) ? " cell-leave" : " cell-assigned";
 }
 
 function Cell({
-  state,
   member: m,
   day,
   canEdit,
@@ -593,7 +589,7 @@ function Cell({
 
   return (
     <td
-      className={`cell${priority ? " priority-cell" : ""}${cellTone(shown, state.settings?.leaveWords)}`}
+      className={`cell${priority ? " priority-cell" : ""}${cellTone(shown)}`}
       data-member={m.id}
       data-day={day}
       onPointerEnter={(e) => onEnter(e.currentTarget)}

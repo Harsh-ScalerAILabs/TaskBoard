@@ -47,10 +47,6 @@ export function SettingsPage() {
 
       <section className="settings-group" aria-labelledby="settings-sheet">
         <h2 id="settings-sheet">Sheet</h2>
-        <LeaveWords
-          key={settings.leaveWords.join(",")}
-          words={settings.leaveWords}
-        />
         <SwitchRow
           id="show-weekends"
           label="Show weekends"
@@ -198,46 +194,5 @@ function SwitchRow({
         <span className="switch-text">{on ? "Yes" : "No"}</span>
       </button>
     </div>
-  );
-}
-
-/** Comma-separated words that mark a cell as leave. */
-function LeaveWords({ words }: { words: string[] }) {
-  const saved = words.join(", ");
-  const [text, setText] = useState(saved);
-  const [busy, setBusy] = useState(false);
-  const changed = text.trim() !== saved;
-  async function save() {
-    const list = text
-      .split(",")
-      .map((w) => w.trim())
-      .filter(Boolean);
-    setBusy(true);
-    await mutate("settings", { leaveWords: list });
-    setBusy(false);
-  }
-  return (
-    <form
-      className="settings-row"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (changed) save();
-      }}
-    >
-      <div>
-        <strong id="leave-words-label">Leave words</strong>
-      </div>
-      <input
-        className="settings-text"
-        aria-labelledby="leave-words-label"
-        value={text}
-        maxLength={400}
-        placeholder="leave, OOO, sick"
-        onChange={(e) => setText(e.target.value)}
-      />
-      <button type="submit" className="primary" disabled={!changed || busy}>
-        Save
-      </button>
-    </form>
   );
 }

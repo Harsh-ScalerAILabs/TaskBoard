@@ -157,7 +157,6 @@ export type CellColorKey =
 /** Workspace-wide settings. A colour of "" means the built-in look. */
 export type WorkspaceSettings = {
   colors: Record<CellColorKey, string>;
-  leaveWords: string[];
   showWeekends: boolean;
   groupByDefault: boolean;
 };
