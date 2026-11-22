@@ -2,7 +2,7 @@
 # (see infra/README.md); Terraform never reads or stores them.
 resource "aws_secretsmanager_secret" "app" {
   name                    = local.secret_name
-  description             = "Weekly Tracker ${var.environment} app configuration; values managed outside Terraform"
+  description             = "TaskBoard ${var.environment} app configuration; values managed outside Terraform"
   recovery_window_in_days = 30
   kms_key_id              = var.secret_kms_key_arn
   lifecycle {

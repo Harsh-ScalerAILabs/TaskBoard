@@ -26,7 +26,7 @@ resource "aws_instance" "server" {
     volume_size = var.root_volume_size
     encrypted   = true
   }
-  tags = { Name = local.name, app = "weekly-tracker", env = var.environment }
+  tags = { Name = local.name, app = "taskboard", env = var.environment }
 
   depends_on = [aws_iam_role_policy_attachment.ssm, aws_iam_role_policy.runtime, aws_vpc_security_group_egress_rule.outbound, aws_route.public, aws_route_table_association.public]
   lifecycle {

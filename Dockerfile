@@ -1,4 +1,4 @@
-# Production image, run on EC2 with docker compose (the same pattern Loop uses).
+# TaskBoard production image, run on EC2 with docker compose (the same pattern Loop uses).
 FROM node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000

@@ -1,6 +1,6 @@
 resource "aws_security_group" "server" {
   name_prefix = "${local.name}-server-"
-  description = "Weekly Tracker HTTPS and ACME; administration through SSM, no SSH"
+  description = "TaskBoard HTTPS and ACME; administration through SSM, no SSH"
   vpc_id      = local.vpc_id
   tags        = { Name = "${local.name}-server" }
   lifecycle {
@@ -31,7 +31,7 @@ resource "aws_vpc_security_group_egress_rule" "outbound" {
 
 resource "aws_security_group" "database" {
   name_prefix = "${local.name}-database-"
-  description = "PostgreSQL only from the Weekly Tracker server"
+  description = "PostgreSQL only from the TaskBoard server"
   vpc_id      = local.vpc_id
   tags        = { Name = "${local.name}-database" }
   lifecycle {

@@ -3,7 +3,7 @@ resource "aws_iam_role" "server" {
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect = "Allow", Action = "sts:AssumeRole"
+      Effect    = "Allow", Action = "sts:AssumeRole"
       Principal = { Service = "ec2.amazonaws.com" }
     }]
   })
@@ -18,7 +18,7 @@ resource "aws_iam_role_policy_attachment" "ssm" {
 # It cannot read the RDS admin secret.
 resource "aws_iam_role_policy" "runtime" {
   role = aws_iam_role.server.id
-  name = "weekly-tracker-runtime"
+  name = "taskboard-runtime"
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = concat([

@@ -36,7 +36,7 @@ resource "aws_iam_role" "github" {
 resource "aws_iam_role_policy" "github" {
   count = var.github_oidc_subject == null ? 0 : 1
   role  = aws_iam_role.github[0].id
-  name  = "deploy-weekly-tracker"
+  name  = "deploy-taskboard"
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [

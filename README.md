@@ -1,4 +1,4 @@
-# Orbit — Weekly Tracker
+# TaskBoard
 
 A team allocation platform with a minimal dark spreadsheet interface. Node.js 24+. PostgreSQL 17 stores accounts, team membership, assignments, sessions and audit history: locally in Docker, and on AWS RDS when deployed (the same setup as Loop).
 
@@ -8,7 +8,7 @@ Requires Docker. Copy `.env.example` to `.env` and fill in the Google sign-in cl
 
 ```sh
 npm install
-npm run db:up      # PostgreSQL 17 in Docker on 127.0.0.1:55433 (data kept in the tracker_postgres volume)
+npm run db:up      # PostgreSQL 17 in Docker on 127.0.0.1:55433 (data kept in the taskboard_postgres volume)
 npm run dev        # http://127.0.0.1:3002
 ```
 
@@ -81,7 +81,7 @@ Back up the local Docker database:
 npm run backup -- /absolute/path/to/new-backup.dump
 ```
 
-This runs `pg_dump` inside the database container, checks that the archive can be read with `pg_restore --list`, and refuses to overwrite an existing file. The backup contains employee data and session tokens, and is written with owner-only permissions. Restore with `pg_restore --clean --no-owner -d tracker` into a stopped app's database. Deployed databases use RDS automated backups and snapshots instead.
+This runs `pg_dump` inside the database container, checks that the archive can be read with `pg_restore --list`, and refuses to overwrite an existing file. The backup contains employee data and session tokens, and is written with owner-only permissions. Restore with `pg_restore --clean --no-owner -d taskboard` into a stopped app's database. Deployed databases use RDS automated backups and snapshots instead.
 
 ## Slack task-change notifications
 
