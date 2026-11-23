@@ -2,6 +2,7 @@
 // load the same data with `pnpm db:seed`. Read-only against the database.
 // Left out on purpose: sessions (live sign-in tokens) and alembic_version (set by migrations).
 // Account passwords are scrubbed: every account becomes Google-only with an unusable hash.
+// Unsent Slack messages (pending, sending, held) are exported as ignored so a copy never sends them.
 // Usage: pnpm db:seed:export
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -51,6 +52,8 @@ for (const table of ORDER.filter(t => tables.includes(t))) {
   const select = columns.map(c => {
     if (table === 'users' && c === 'salt') return `'google'::text AS salt`;
     if (table === 'users' && c === 'hash') return `'${randomBytes(32).toString('hex')}'::text AS hash`;
+    // A seeded copy must never message real people: unsent Slack messages are marked ignored.
+    if (table === 'notifications' && c === 'status') return `CASE WHEN status IN ('pending','sending','held') THEN 'ignored' ELSE status END AS status`;
     return ident(c);
   }).join(', ');
   const order = ROW_ORDER[table] || '1';

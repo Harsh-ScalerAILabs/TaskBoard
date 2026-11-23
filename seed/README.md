@@ -21,8 +21,8 @@ pnpm db:seed
 people, accounts, tasks or history it stops without changing anything. It also stops if your
 migrations are at a different version than the seed. Ask for a fresh export in that case.
 
-All Slack notifications in the seed are already sent, blocked or ignored, so loading it never
-messages anyone.
+The seed never messages anyone. Every Slack notification in it is already sent, blocked or
+ignored, and the export marks any unsent message (pending or held) as ignored.
 
 ## Refresh it
 
@@ -32,5 +32,6 @@ From a machine with the up-to-date local database:
 pnpm db:seed:export
 ```
 
-This rewrites `taskboard-seed.sql`. It only reads the database. Sessions are left out, and
-passwords are replaced with an unusable placeholder.
+This rewrites `taskboard-seed.sql`. It only reads the database. Sessions are left out,
+passwords are replaced with an unusable placeholder, and unsent Slack messages are exported as
+ignored.

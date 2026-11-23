@@ -34,8 +34,9 @@ intern	Intern	1
 \.
 
 COPY "users" ("id", "email", "name", "role", "teamid", "salt", "hash") FROM stdin;
-1	admin@scalerailabs.com	Workspace admin	viewer	\N	google	b5cefb02182a4bb9a27dd68254f502e24c8ac70a15ec1708ea9307a62de751a9
-2	harsh.ranjan@scalerailabs.com	Harsh Ranjan	admin	\N	google	b5cefb02182a4bb9a27dd68254f502e24c8ac70a15ec1708ea9307a62de751a9
+1	admin@scalerailabs.com	Workspace admin	viewer	\N	google	b7f404016893ca85d6625d4c2c64f324f78758f2406730b7a5bc7d1b4d784f35
+2	harsh.ranjan@scalerailabs.com	Harsh Ranjan	admin	\N	google	b7f404016893ca85d6625d4c2c64f324f78758f2406730b7a5bc7d1b4d784f35
+3	akshat.kushwaha@scalerailabs.com	Akshat Kushwaha	admin	\N	google	b7f404016893ca85d6625d4c2c64f324f78758f2406730b7a5bc7d1b4d784f35
 \.
 
 COPY "members" ("id", "name", "email", "teamid", "position", "namebold", "copyof", "designationid", "employmenttype", "joinedon") FROM stdin;
@@ -145,6 +146,7 @@ COPY "members" ("id", "name", "email", "teamid", "position", "namebold", "copyof
 104	R Venugopal Reddy		7	92	0	\N	\N	\N	\N
 105	rghi	harsh.ranjan@scalerailabs.com	1	93	0	\N	\N	\N	\N
 107	Harsh Ranjan	harsh.ranjan@scalerailabs.com	1	105	0	\N	\N	\N	2026-11-12
+108	Akshat Kushwaha	akshat.kushwaha@scalerailabs.com	1	106	0	\N	\N	\N	\N
 \.
 
 COPY "category_editors" ("section", "email") FROM stdin;
@@ -279,11 +281,11 @@ COPY "assignments" ("memberid", "day", "value") FROM stdin;
 107	2026-11-17	Crazyyyy
 107	2026-11-18	Crazyyyy
 107	2026-11-19	sssss
-107	2026-11-24	dfdsfdsfds
 107	2026-11-25	dfdsfdsfds
 107	2026-11-26	dfdsfdsfds
 107	2026-11-27	dasdsa
 107	2026-11-23	dijbsajdbuash jnjon onioj / onion
+107	2026-11-24	dasdsa
 107	2026-11-28	lkm nnn oiniknji / oiniojij
 \.
 
@@ -376,6 +378,7 @@ a10b694f-7404-460b-a78e-48a377873175	23	7	kartavya.panchal@scalerailabs.com	2026
 a39196f1-c4e5-4133-86f9-b9eef73391ff	25	10	swyam.yadav@scalerailabs.com	2026-11-18			Harsh Ranjan	blocked	1	1795371391504	recipient_not_allowed	\N	0	1	2026-11-22 14:59:41
 a4f8738c-fef2-456b-940a-126519ff4e69	41	11		2026-11-20			Harsh Ranjan	blocked	1	1795371415673	missing_email	\N	1	0	2026-11-22 15:02:03
 ad763d46-2858-4b9e-abd3-4841d249c979	50	16	pragya.tripathi@scalerailabs.com	2026-11-20			Harsh Ranjan	blocked	1	1795371429264	recipient_not_allowed	\N	0	1	2026-11-22 17:48:21
+ad887b2e-b8d4-4536-8703-360a51a7e2ad	74	107	harsh.ranjan@scalerailabs.com	2026-11-24	dfdsfdsfds	dasdsa	Harsh Ranjan	ignored	0	0	\N	\N	0	0	2026-11-23 17:21:01
 af62eaea-0149-4861-8cc3-2948842cb69f	8	3		2026-11-04		dfdsfdsfds	Workspace admin	blocked	1	1795371365817	missing_email	\N	0	0	2026-11-05 17:53:43
 b0fd406a-f8c8-4e5d-a1cc-f579e4f1d70e	35	10	swyam.yadav@scalerailabs.com	2026-11-18			Harsh Ranjan	blocked	1	1795371406607	recipient_not_allowed	\N	1	0	2026-11-22 15:01:57
 b16fd2b1-54c0-41a5-b023-4bf9267bb0b7	12	4	mayank.vashisht@scalerailabs.com	2026-11-04	dfdsfdsfds	dfdsfdsfds	Workspace admin	blocked	1	1795371371862	recipient_not_allowed	\N	1	0	2026-11-05 18:01:06
@@ -541,12 +544,14 @@ COPY "audit" ("id", "actor", "action", "details", "created") FROM stdin;
 137	2	/api/cells	{"cells":[{"memberId":107,"day":"2026-11-23","value":"dijbsajdbuash jnjon onioj / onion"}],"autoGroup":false,"revision":136,"moves":[]}	2026-11-23 10:16:11
 138	2	/api/notifications/release	{"action":"send","ids":["27ba2b7b-048c-4c09-9858-2f319813e178","4a6fd5b2-c589-45cd-980c-e60bfa304f97","d72b8b89-8024-4f92-8630-dd957739ebc9","10c96318-ded5-4733-8482-6e6b71fc32ab"],"revision":137}	2026-11-23 10:16:18
 139	2	/api/settings	{"colors":{"priority":"#0084ff"},"revision":138}	2026-11-23 11:00:49
+140	2	/api/cells	{"cells":[{"memberId":107,"day":"2026-11-24","value":"dasdsa"}],"autoGroup":false,"revision":139,"moves":[]}	2026-11-23 17:21:01
+141	2	/api/member	{"name":"Akshat Kushwaha","email":"akshat.kushwaha@scalerailabs.com","teamId":1,"access":"admin","revision":140}	2026-11-23 17:31:55
 \.
 
 COPY "meta" ("key", "value") FROM stdin;
 designationsSeeded	1
 employmentTypesSeeded	1
-revision	139
+revision	141
 slackHoldForCommand	1
 \.
 
