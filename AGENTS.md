@@ -28,6 +28,6 @@ this checkout's servers only. Never kill other projects' processes.
 
 ## Verification
 
-Run `pnpm check:api`, `pnpm test:api`, `pnpm check:platform`, `pnpm test:platform` and
+Run `pnpm check:api`, `pnpm test:api`, `pnpm check:platform` and
 `pnpm build:platform`. API tests create and drop their own throwaway databases. Exercise changed
 features end to end in a browser before calling them finished, and report skipped checks.

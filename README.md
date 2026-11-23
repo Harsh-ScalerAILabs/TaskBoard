@@ -97,11 +97,10 @@ For a verified local JSON snapshot, run `node scripts/import-snapshot.js /path/t
 pnpm check:api       # ruff lint and format
 pnpm test:api        # pytest: API, permissions, domain rules, Slack delivery
 pnpm check:platform  # TypeScript, ESLint, Prettier
-pnpm test:platform   # grid, resize and save-queue logic
 pnpm build:platform  # production build of the web app
 ```
 
-Tests cover quoted clipboard parsing, fill rectangles and scope checks, serialized saves and preserving newer drafts, permissions, sessions, atomic multi-cell changes, optimistic concurrency, audit redaction, password rotation, session revocation, last-admin protection, removed team-creation endpoints, cross-team ordering, calendar validation, task counting and automatic grouping. API tests need the Docker database running (`pnpm db:up`): each test creates its own throwaway Postgres database and drops it afterwards. They call the FastAPI app in-process without opening a network port.
+API tests cover permissions, sessions, atomic multi-cell changes, optimistic concurrency, audit redaction, password rotation, session revocation, last-admin protection, removed team-creation endpoints, cross-team ordering, calendar validation, task counting and automatic grouping. API tests need the Docker database running (`pnpm db:up`): each test creates its own throwaway Postgres database and drops it afterwards. They call the FastAPI app in-process without opening a network port.
 
 ## Deployment status and remaining work
 

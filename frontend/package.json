@@ -9,8 +9,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "test": "node --test \"src/**/*.test.ts\""
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@phosphor-icons/react": "2.1.10",

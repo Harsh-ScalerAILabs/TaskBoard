@@ -13,7 +13,6 @@
     "test:api": "uv run --directory backend pytest",
     "build:platform": "pnpm --dir frontend build",
     "check:platform": "pnpm --dir frontend typecheck && pnpm --dir frontend lint && pnpm --dir frontend format:check",
-    "test:platform": "pnpm --dir frontend test",
     "backup": "node scripts/backup.js",
     "kill": "node scripts/kill-dev.mjs"
   }

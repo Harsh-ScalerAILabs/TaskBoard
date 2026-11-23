@@ -122,6 +122,16 @@ export function leaveMatcher(words: string[] = ["leave"]): RegExp {
   return re;
 }
 
+/** Tasks in one cell, separated by "/" (repeats count): "q/b/c/f" → 4, "a/a" → 2,
+ *  "f a" → 1. Empty pieces, "-" and leave are not tasks. */
+export function cellTaskCount(value: string) {
+  const leave = leaveMatcher();
+  return value
+    .split("/")
+    .map((t) => t.trim())
+    .filter((t) => t && t !== "-" && !leave.test(t)).length;
+}
+
 /** The tasks in a cell, without blanks, dashes or leave. */
 export const taskList = (s: string) => {
   const leave = leaveMatcher();

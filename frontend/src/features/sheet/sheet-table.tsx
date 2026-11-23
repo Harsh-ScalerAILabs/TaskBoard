@@ -29,8 +29,8 @@ import {
   viewLayout,
   type Sort,
   leaveMatcher,
+  cellTaskCount,
   localToday,
-  taskList,
 } from "./view-state";
 
 const joinLabel = (d: string) =>
@@ -363,11 +363,9 @@ export function SheetTable({
                   }
                   taskCount={
                     prefs?.showTaskCount
-                      ? new Set(
-                          dates.flatMap((d) =>
-                            taskList(state.assignments[`${m.id}:${d}`] || ""),
-                          ),
-                        ).size
+                      ? cellTaskCount(
+                          state.assignments[`${m.id}:${today}`] || "",
+                        )
                       : null
                   }
                   draggable={sort === "manual" && !query && !grouped}
@@ -485,7 +483,7 @@ function PersonCell({
       {taskCount !== null && (
         <span
           className="task-count"
-          title={`${taskCount} task${taskCount === 1 ? "" : "s"} in these days`}
+          title={`${taskCount} task${taskCount === 1 ? "" : "s"} today`}
         >
           {taskCount}
         </span>
