@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     # Comma-separated emails. When set, only these people are ever messaged (or even looked up
     # in Slack); everyone else's change is marked blocked with "recipient_not_allowed".
     slack_allowed_recipients: str = ""
+    # App-level token (xapp-, connections:write) for `/taskboard` over Socket Mode. Empty, or
+    # sending switched off, leaves the command disconnected.
+    slack_app_token: SecretStr = SecretStr("")
 
     @field_validator("database_url")
     @classmethod

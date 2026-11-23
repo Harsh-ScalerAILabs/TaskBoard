@@ -1,7 +1,9 @@
 "use client";
 
 import {
+  useState,
   useEffect,
+  useMemo,
   useLayoutEffect,
   useRef,
   type ClipboardEvent,
@@ -21,6 +23,13 @@ import {
   cellClipboardText,
   weekOf,
 } from "./grid";
+import { CellHistory } from "./cell-history";
+import {
+  suggestFor,
+  taskPool,
+  TaskSuggestions,
+  type Suggest,
+} from "./task-suggest";
 import { attachResize } from "./resize";
 import {
   beforeJoin,
@@ -263,9 +272,25 @@ export function SheetTable({
     controls.current.stopAutoScroll();
   }
 
+  // The edit-history card, opened by right-clicking a cell.
+  const [history, setHistory] = useState<{
+    anchor: HTMLElement;
+    member: Member;
+    day: string;
+  } | null>(null);
+
+  // Tasks already used on the days shown, offered while typing in a cell.
+  const suggestions = useMemo(
+    () => taskPool(state.assignments, dates),
+    [state.assignments, dates],
+  );
+
   const cellProps = {
     state,
     autoGroup,
+    suggestions,
+    onHistory: (anchor: HTMLElement, member: Member, day: string) =>
+      setHistory({ anchor, member, day }),
     onPaste(e: ClipboardEvent<HTMLTextAreaElement>, m: Member, day: string) {
       const input = e.currentTarget,
         text = e.clipboardData.getData("text");
@@ -403,6 +428,29 @@ export function SheetTable({
           </tbody>
         </table>
         {!rows.length && <div className="empty">No people found.</div>}
+        {history && (
+          <CellHistory
+            key={`${history.member.id}:${history.day}`}
+            anchor={history.anchor}
+            memberId={history.member.id}
+            memberName={history.member.name}
+            day={history.day}
+            current={
+              state.assignments[`${history.member.id}:${history.day}`] ?? ""
+            }
+            canRestore={
+              canEdit(history.member) &&
+              !beforeJoin(history.member, history.day) &&
+              !(lockBefore && history.day < lockBefore)
+            }
+            onClose={(restoreFocus) => {
+              const anchor = history.anchor;
+              setHistory(null);
+              if (restoreFocus)
+                anchor.querySelector<HTMLTextAreaElement>("textarea")?.focus();
+            }}
+          />
+        )}
       </div>
       <div
         ref={heightHandle}
@@ -534,6 +582,8 @@ type CellProps = {
   isFilling: () => boolean;
   onEnter: (cell: HTMLElement) => void;
   trackDrag: (e: { clientX: number; clientY: number }) => void;
+  onHistory: (anchor: HTMLElement, member: Member, day: string) => void;
+  suggestions: string[];
 };
 
 // Browsers without CSS `field-sizing: content` get the same grow-to-fit from
@@ -569,11 +619,40 @@ function Cell({
   isFilling,
   onEnter,
   trackDrag,
+  onHistory,
+  suggestions,
 }: CellProps) {
+  // Right-click shows the cell's edit history (like Loop's sheet).
+  const openHistory = (e: MouseEvent<HTMLTableCellElement>) => {
+    e.preventDefault();
+    onHistory(e.currentTarget, m, day);
+  };
   const input = useRef<HTMLTextAreaElement>(null);
   const key = `${m.id}:${day}`;
   const locked = beforeJoin(m, day);
   const shown = locked ? "" : (drafts.get(key) ?? value);
+  const [suggest, setSuggest] = useState<
+    (Suggest & { anchor: HTMLElement }) | null
+  >(null);
+  const refreshSuggest = (el: HTMLTextAreaElement) => {
+    const found =
+      el.readOnly || el.selectionStart !== el.selectionEnd
+        ? null
+        : suggestFor(el.value, el.selectionStart, suggestions);
+    setSuggest(found && { ...found, anchor: el.parentElement! });
+  };
+  // Puts the picked task in place of what was typed for it.
+  const pick = (task: string) => {
+    const el = input.current;
+    if (!el || !suggest) return;
+    const caret = el.selectionStart;
+    el.value = el.value.slice(0, suggest.start) + task + el.value.slice(caret);
+    const at = suggest.start + task.length;
+    el.setSelectionRange(at, at);
+    fitHeight(el);
+    setDraft(key, el.value === value ? null : el.value);
+    setSuggest(null);
+  };
   // The input is uncontrolled so typing and focus survive reloads; while it
   // is not being edited it shows the saved value (or an unsaved draft).
   useLayoutEffect(() => {
@@ -610,6 +689,7 @@ function Cell({
         data-member={m.id}
         data-day={day}
         title={`${m.name} joined on ${joinLabel(m.joinedOn!)}`}
+        onContextMenu={openHistory}
       >
         <textarea
           ref={input}
@@ -636,6 +716,7 @@ function Cell({
       data-member={m.id}
       data-day={day}
       onPointerEnter={(e) => onEnter(e.currentTarget)}
+      onContextMenu={openHistory}
     >
       <textarea
         ref={input}
@@ -646,7 +727,10 @@ function Cell({
         defaultValue={shown}
         placeholder="—"
         onFocus={(e) => (e.currentTarget.readOnly = true)}
-        onBlur={(e) => (e.currentTarget.readOnly = true)}
+        onBlur={(e) => {
+          e.currentTarget.readOnly = true;
+          setSuggest(null);
+        }}
         onDoubleClick={(e) => {
           const el = e.currentTarget;
           if (!canEdit || isFilling()) return;
@@ -659,9 +743,38 @@ function Cell({
           fitHeight(el);
           if (el.readOnly) return;
           setDraft(key, el.value === value ? null : el.value);
+          refreshSuggest(el);
         }}
         onKeyDown={(e) => {
           const el = e.currentTarget;
+          // While suggestions show: arrows move, Enter or Tab picks, Escape
+          // closes the list (a second Escape cancels the edit).
+          if (suggest && !el.readOnly && !e.nativeEvent.isComposing) {
+            const n = suggest.items.length;
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              e.preventDefault();
+              // -1 (nothing picked) sits between the last and first item.
+              const step = e.key === "ArrowDown" ? 1 : -1;
+              const next = (suggest.active + 1 + step + n + 1) % (n + 1);
+              setSuggest({ ...suggest, active: next - 1 });
+              return;
+            }
+            if (
+              (e.key === "Enter" && !e.shiftKey && suggest.active >= 0) ||
+              (e.key === "Tab" && !e.shiftKey)
+            ) {
+              e.preventDefault();
+              pick(suggest.items[Math.max(0, suggest.active)]!);
+              return;
+            }
+            if (e.key === "Escape") {
+              e.preventDefault();
+              setSuggest(null);
+              return;
+            }
+            if (/^(Arrow(Left|Right)|Home|End|Page(Up|Down))$/.test(e.key))
+              setSuggest(null);
+          }
           // A selected cell (clicked once, not being edited) works like a
           // spreadsheet cell; while editing, keys edit the text as usual.
           if (el.readOnly) {
@@ -699,6 +812,7 @@ function Cell({
             if (!el.readOnly) el.blur();
           }
         }}
+        onClick={() => setSuggest(null)}
         onPaste={(e) => onPaste(e, m, day)}
         // A selected cell copies its whole content, not just a text selection.
         onCopy={(e) => {
@@ -719,6 +833,14 @@ function Cell({
             });
         }}
       />
+      {suggest && (
+        <TaskSuggestions
+          anchor={suggest.anchor}
+          suggest={suggest}
+          onPick={pick}
+          onClose={() => setSuggest(null)}
+        />
+      )}
       {/* With "priority needs a task", empty cells get no star to set. */}
       {canEdit &&
       !(state.settings?.priorityNeedsTask && !priority && !shown.trim()) ? (

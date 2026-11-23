@@ -9,6 +9,7 @@ from .database import get_engine, session_factory
 from .middleware.errors import exception_handlers
 from .middleware.security import same_origin_writes
 from .routes import router
+from .slack.command import start_slack_commands
 from .slack.worker import start_slack_worker
 
 
@@ -28,9 +29,19 @@ async def lifespan(_app: FastAPI):
         settings.slack_recipients,
         settings.public_origin,
     )
+    # `/taskboard` in Slack: only with sending on, a bot token and an app-level token.
+    app_token = settings.slack_app_token.get_secret_value()
+    stop_commands = start_slack_commands(
+        session_factory(),
+        app_token if settings.slack_ready and app_token.startswith("xapp-") else "",
+        settings.slack_bot_token.get_secret_value(),
+        settings.slack_recipients,
+        settings.public_origin,
+    )
     try:
         yield
     finally:
+        stop_commands()
         stop()
         get_engine().dispose()
 

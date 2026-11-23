@@ -16,6 +16,7 @@ const TABS = [
   ["/admin/types", "Types"],
   ["/admin/access", "Access"],
   ["/admin/activity", "Activity"],
+  ["/admin/import", "Import / export"],
   ["/admin/settings", "Settings"],
 ] as const;
 

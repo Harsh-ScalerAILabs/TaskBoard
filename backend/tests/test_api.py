@@ -5,36 +5,9 @@ import json
 import time
 from urllib.parse import parse_qs, urlsplit
 
-import pytest
 from fastapi.testclient import TestClient
 
 from .conftest import sql
-
-
-@pytest.fixture
-def client(database_url, monkeypatch):
-    for key, value in {
-        "DATABASE_URL": database_url,
-        "ADMIN_EMAIL": "admin@example.test",
-        "ADMIN_PASSWORD": "test-password-long",
-        "PASSWORD_LOGIN": "1",
-        "GOOGLE_CLIENT_ID": "client-test",
-        "GOOGLE_CLIENT_SECRET": "secret-test",
-        "ALLOWED_DOMAIN": "scalerailabs.com",
-        "PUBLIC_ORIGIN": "http://127.0.0.1:3002",
-        "SLACK_BOT_TOKEN": "",
-    }.items():
-        monkeypatch.setenv(key, value)
-    from app import database
-    from app.auth import login
-
-    database.reset()
-    login.attempts.clear()
-    from app.main import app
-
-    with TestClient(app, follow_redirects=False) as test_client:
-        yield test_client
-    database.reset()
 
 
 class Api:

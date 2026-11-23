@@ -135,4 +135,15 @@ The current environment has no Slack bot token, so live delivery has not been ve
 
 The worker runs with the server and retries transient errors with backoff, respecting Slack rate-limit delays. Eight failed attempts mark a message failed for admin retry. Missing emails and unavailable Slack users are blocked with a visible reason. A delivery lease prevents concurrent sends; a crash or timeout after Slack accepts a message may still cause a duplicate on retry (at-least-once delivery). Sent confirms Slack API acceptance, not that a person read the message or enabled push notifications. Backups preserve the queue, so inspect it before enabling a restored server to avoid replaying old pending messages.
 
+### `/taskboard` command
+
+`/taskboard` replies privately (only the person who ran it sees it) with their tasks for today. `/taskboard tomorrow`, `/taskboard yesterday` and `/taskboard 2026-11-30` work too. Each category the person appears in is listed; leave and empty days are shown as such. People not on `SLACK_ALLOWED_RECIPIENTS` get "TaskBoard isn't enabled for you yet." and nothing else. It never posts in a channel.
+
+It uses Socket Mode (an outbound connection from the API), so no public URL is needed. To set it up in the Slack app (api.slack.com/apps → TaskBoard):
+
+1. **Socket Mode** → turn on **Enable Socket Mode**. When asked, create an app-level token with the `connections:write` scope, and put it in `backend/.env` as `SLACK_APP_TOKEN=xapp-…`.
+2. **Slash Commands** → **Create New Command**: command `/taskboard`, short description "Your TaskBoard tasks", usage hint `[today | tomorrow | YYYY-MM-DD]`. With Socket Mode on, no request URL is needed.
+3. **Install App** → **Reinstall to Workspace** and allow the new permission (`commands`).
+4. Restart the API (`pnpm dev`). The command connects only when `SLACK_SEND_ENABLED=1`, `SLACK_BOT_TOKEN` and `SLACK_APP_TOKEN` are all set.
+
 API references: [email lookup](https://docs.slack.dev/reference/methods/users.lookupByEmail/), [open a DM](https://docs.slack.dev/reference/methods/conversations.open/), [send a message](https://docs.slack.dev/reference/methods/chat.postMessage/).

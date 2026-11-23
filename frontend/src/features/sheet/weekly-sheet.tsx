@@ -9,12 +9,14 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { useMenuDismiss } from "@/components/use-menu-dismiss";
 import { drafts, load, mutate, signOut, useSaveStatus } from "@/lib/mutations";
 import type { WorkspaceState } from "@/lib/types";
+import { openDialog } from "@/lib/dialogs";
 import { useWorkspace } from "@/lib/workspace";
 import { CategoryTabs } from "./category-tabs";
 import { exportCsv } from "./export-csv";
 import { openPasswordForm } from "./forms";
 import { daysBetween, weekOf } from "./grid";
 import { CellColorStyle } from "./cell-colors";
+import { FindReplace } from "./find-replace";
 import { SheetTable } from "./sheet-table";
 import { SlackHeldButton } from "./slack-held";
 import {
@@ -60,6 +62,22 @@ export function WeeklySheet({ initial }: { initial: WorkspaceState }) {
   const pickDate = useRef<HTMLButtonElement>(null);
   const calendar = useRef<CalendarHandle>(null);
   useMenuDismiss();
+  // ⌘F / Ctrl+F opens find and replace for the sheet (instead of the browser's find).
+  const findArgs = useRef({ state, rows, dates });
+  useEffect(() => {
+    findArgs.current = { state, rows, dates };
+  });
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
+      if (e.key.toLowerCase() !== "f") return;
+      if (document.querySelector("dialog[open]")) return;
+      e.preventDefault();
+      openDialog(<FindReplace {...findArgs.current} />);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   // "Group matching tasks" starts as the workspace default, once per visit.
   useEffect(() => {
     if (groupDefaultApplied) return;

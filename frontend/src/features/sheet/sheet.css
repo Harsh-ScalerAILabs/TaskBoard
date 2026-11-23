@@ -252,3 +252,263 @@ button.slack-held:hover {
   background: #ececec;
   color: #555;
 }
+
+/* Cell edit history (right-click a cell), modelled on Loop's sheet. */
+.sheet-history {
+  --h-bg: #0f0f0f;
+  --h-line: #2a2a2a;
+  --h-muted: #8a8a8a;
+  --h-hover: #1f1f1f;
+  --h-add-bg: rgba(52, 211, 123, 0.12);
+  --h-add-fg: #6ee7a8;
+  --h-del-bg: rgba(248, 113, 113, 0.12);
+  --h-del-fg: #fca5a5;
+  position: fixed;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--h-line);
+  border-radius: 12px;
+  background: var(--h-bg);
+  box-shadow: 0 12px 36px -10px #000c;
+  font-size: 13px;
+  line-height: 20px;
+  outline: none;
+}
+[data-theme="light"] .sheet-history {
+  --h-bg: #fff;
+  --h-line: #e2e2e2;
+  --h-muted: #6b6b6b;
+  --h-hover: #f2f2f2;
+  --h-add-bg: #e8f8ee;
+  --h-add-fg: #166534;
+  --h-del-bg: #fdecec;
+  --h-del-fg: #b02e3a;
+  box-shadow: 0 12px 36px -12px #0003;
+}
+.sheet-history-head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 8px 8px 16px;
+  border-bottom: 1px solid var(--h-line);
+}
+.sheet-history-title {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  font-weight: 600;
+}
+.sheet-history-field {
+  overflow: hidden;
+  color: var(--h-muted);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sheet-history-steps {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+}
+.sheet-history-count {
+  margin-right: 4px;
+  color: var(--h-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.sheet-history-steps button {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--h-muted);
+  font-size: 16px;
+}
+.sheet-history-steps button:hover:not(:disabled) {
+  background: var(--h-hover);
+}
+.sheet-history-steps button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.sheet-history-body {
+  display: grid;
+  min-height: 0;
+  gap: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 16px 16px;
+}
+.sheet-history-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sheet-history-avatar {
+  display: inline-grid;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 50%;
+  background: #8b82d833;
+  color: #c4bdf5;
+  font-size: 12px;
+  font-weight: 700;
+}
+[data-theme="light"] .sheet-history-avatar {
+  background: #ece9fb;
+  color: #4f43a8;
+}
+.sheet-history-who {
+  min-width: 0;
+}
+.sheet-history-name {
+  display: block;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sheet-history-time {
+  display: block;
+  color: var(--h-muted);
+  font-size: 11px;
+  line-height: 16px;
+}
+.sheet-history-values {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.sheet-history-values dt {
+  margin-bottom: 2px;
+  color: var(--h-muted);
+  font-size: 11px;
+}
+.sheet-history-values dd {
+  margin: 0;
+}
+/* A whole value sits in one block, however many lines it wraps to. */
+.sheet-history-values ins,
+.sheet-history-values del {
+  display: block;
+  padding: 4px 8px;
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.sheet-history-values ins {
+  background: var(--h-add-bg);
+  color: var(--h-add-fg);
+  text-decoration: none;
+}
+.sheet-history-values del {
+  background: var(--h-del-bg);
+  color: var(--h-del-fg);
+}
+.sheet-history-note {
+  margin: 0;
+  color: var(--h-muted);
+  font-size: 12px;
+}
+button.sheet-history-restore,
+button.sheet-history-retry {
+  justify-self: start;
+  font-size: 12px;
+}
+.sheet-history-skeleton {
+  display: block;
+  border-radius: 6px;
+  background: var(--h-hover);
+  animation: history-pulse 1.2s ease-in-out infinite;
+}
+.sheet-history-skeleton.sheet-history-line {
+  width: 140px;
+  height: 12px;
+}
+.sheet-history-skeleton.sheet-history-block {
+  height: 40px;
+}
+@keyframes history-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-history-skeleton {
+    animation: none;
+  }
+}
+
+/* Find and replace (⌘F). */
+.find-replace {
+  display: grid;
+  gap: 14px;
+}
+.find-replace h2 {
+  margin: 0 0 4px;
+}
+.find-options {
+  display: flex;
+  gap: 18px;
+}
+.find-options .toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.find-count {
+  margin: 0;
+  min-height: 18px;
+  font-size: 12px;
+}
+
+/* Task suggestions while typing in a cell. */
+.task-suggest {
+  --s-bg: #0f0f0f;
+  --s-line: #2a2a2a;
+  --s-active: #232323;
+  position: fixed;
+  z-index: 90;
+  max-width: 360px;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--s-line);
+  border-radius: 8px;
+  background: var(--s-bg);
+  box-shadow: 0 10px 28px -10px #000c;
+  font-size: 13px;
+  line-height: 18px;
+}
+[data-theme="light"] .task-suggest {
+  --s-bg: #fff;
+  --s-line: #e2e2e2;
+  --s-active: #f0f0f0;
+  box-shadow: 0 10px 28px -12px #0003;
+}
+.task-suggest li {
+  padding: 6px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.task-suggest li:hover,
+.task-suggest li[aria-selected="true"] {
+  background: var(--s-active);
+}

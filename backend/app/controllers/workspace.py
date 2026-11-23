@@ -40,3 +40,16 @@ def reorder(
     db: Session = Depends(get_db, scope="function"),
 ):
     return mutate(db, account, "/api/reorder", body, lambda: sheet.reorder(db, account, body))
+
+
+def cell_history(
+    memberId: str = "",  # noqa: N803 - the query parameter keeps the API's camelCase
+    day: str = "",
+    account: Account = Depends(current_user),
+    db: Session = Depends(get_db, scope="function"),
+):
+    """Anyone who can see the sheet can see how a cell changed."""
+    from ..services.history import cell_history as history
+
+    member_id = int(memberId) if memberId.isdigit() else memberId
+    return history(db, member_id, day)

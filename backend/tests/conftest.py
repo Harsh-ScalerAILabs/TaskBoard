@@ -6,6 +6,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 import psycopg
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
@@ -49,3 +50,30 @@ def sql(url: str, statement: str, params=()):
     with psycopg.connect(url, autocommit=True) as connection:
         cursor = connection.execute(statement, params)
         return cursor.fetchall() if cursor.description else []
+
+
+@pytest.fixture
+def client(database_url, monkeypatch):
+    """The API, in-process, on a fresh database with a password-login admin."""
+    for key, value in {
+        "DATABASE_URL": database_url,
+        "ADMIN_EMAIL": "admin@example.test",
+        "ADMIN_PASSWORD": "test-password-long",
+        "PASSWORD_LOGIN": "1",
+        "GOOGLE_CLIENT_ID": "client-test",
+        "GOOGLE_CLIENT_SECRET": "secret-test",
+        "ALLOWED_DOMAIN": "scalerailabs.com",
+        "PUBLIC_ORIGIN": "http://127.0.0.1:3002",
+        "SLACK_BOT_TOKEN": "",
+    }.items():
+        monkeypatch.setenv(key, value)
+    from app import database
+    from app.auth import login
+
+    database.reset()
+    login.attempts.clear()
+    from app.main import app
+
+    with TestClient(app, follow_redirects=False) as test_client:
+        yield test_client
+    database.reset()
