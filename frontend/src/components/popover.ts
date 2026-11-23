@@ -2,8 +2,8 @@
 // popover, so a click right after a close means "close", not "open again".
 export function recentlyClosed(popover: HTMLElement | null) {
   return (
-    !!popover &&
-    performance.now() - (Number(popover.dataset.closedAt) || 0) < 350
+    popover?.dataset.closedAt !== undefined &&
+    performance.now() - Number(popover.dataset.closedAt) < 350
   );
 }
 

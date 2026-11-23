@@ -718,6 +718,7 @@ function Cell({
       className={`cell${priority ? " priority-cell" : ""}${cellTone(shown)}${today ? " is-today" : ""}`}
       data-member={m.id}
       data-day={day}
+      tabIndex={-1}
       onPointerEnter={(e) => onEnter(e.currentTarget)}
       onContextMenu={openHistory}
     >

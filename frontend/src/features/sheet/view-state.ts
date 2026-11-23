@@ -16,6 +16,8 @@ export type View = {
   /** False until someone picks a range: the sheet then follows the workspace's
    *  week start and default number of days (Settings). */
   rangeChosen: boolean;
+  /** An explicitly opened search result can be on a hidden weekend. */
+  revealedDay?: string;
   /** "Group matching tasks": people whose first task in the days shown is the
    *  same sit together. Display only; nothing is moved or saved. */
   autoGroup: boolean;
@@ -46,7 +48,7 @@ let view: View = {
 };
 const listeners = new Set<() => void>();
 export function setView(patch: Partial<View>) {
-  view = { ...view, ...patch };
+  view = { ...view, ...(patch.start && { revealedDay: undefined }), ...patch };
   listeners.forEach((l) => l());
 }
 export const getView = () => view;
@@ -153,8 +155,30 @@ export const editable = (state: WorkspaceState, m: Member) =>
 export const beforeJoin = (m: Member, d: string) =>
   Boolean(m.joinedOn && d < m.joinedOn);
 
-export function visibleRows(state: WorkspaceState, v: View): Member[] {
-  const dates = days(v.start, v.span);
+export function rowSearchText(state: WorkspaceState, dates: string[]) {
+  return new Map(
+    state.members.map((m) => [
+      m.id,
+      [
+        m.name,
+        m.email,
+        ...dates.map((d) =>
+          beforeJoin(m, d) ? "" : state.assignments[`${m.id}:${d}`] || "",
+        ),
+      ]
+        .join("\n")
+        .toLowerCase(),
+    ]),
+  );
+}
+
+export function visibleRows(
+  state: WorkspaceState,
+  v: Pick<View, "section" | "query" | "sort" | "autoGroup">,
+  dates: string[],
+  searchText: Map<number, string> | null,
+): Member[] {
+  const query = v.query.toLowerCase();
   const count = (m: Member) =>
     new Set(
       dates.flatMap((d) => taskList(state.assignments[`${m.id}:${d}`] || "")),
@@ -162,15 +186,7 @@ export function visibleRows(state: WorkspaceState, v: View): Member[] {
   const rows = state.members.filter(
     (m) =>
       (v.section === "All teams" || m.section === v.section) &&
-      (!v.query ||
-        [
-          m.name,
-          m.email,
-          ...dates.map((d) => state.assignments[`${m.id}:${d}`] || ""),
-        ]
-          .join(" ")
-          .toLowerCase()
-          .includes(v.query.toLowerCase())),
+      (!query || searchText?.get(m.id)?.includes(query)),
   );
   if (v.sort === "manual" && state.user.role !== "admin") {
     const order = viewLayout(state.user.id).rows,

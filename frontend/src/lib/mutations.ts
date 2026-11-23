@@ -145,13 +145,16 @@ export const redo = () => replay(redoStack, undoStack, (s) => s.after);
 export function mutate(
   path: string,
   body: object,
-  { record = true }: { record?: boolean } = {},
+  {
+    record = true,
+    originals,
+  }: { record?: boolean; originals?: ReadonlyMap<string, string> } = {},
 ): Promise<boolean> {
   // Snapshot caller input immediately; queued requests use the revision
   // returned by the preceding save, never one captured before it finished.
   const payload = structuredClone(body) as Record<string, unknown>,
     owner = currentState()?.user.id;
-  if (path === "cells")
+  if (path === "cells" && !originals)
     for (const c of (payload as CellBody).cells)
       drafts.set(`${c.memberId}:${c.day}`, c.value);
   pendingSaves++;
@@ -163,6 +166,16 @@ export function mutate(
         throw Error(
           "Sign in with the original account before retrying this edit.",
         );
+      // A replacement is computed from saved text. Recheck after earlier
+      // queued saves and preserve any newer local draft for the same cell.
+      if (originals) {
+        for (const [key, original] of originals) {
+          if (state.assignments[key] !== original || drafts.has(key))
+            throw Error(
+              "A matching cell changed or has an unsaved edit. Review it before replacing.",
+            );
+        }
+      }
       // What these cells held just before this save, for undo. Read here,
       // after earlier queued saves have finished and reloaded the workspace.
       const before =
@@ -173,7 +186,7 @@ export function mutate(
         ...payload,
         revision: state.revision,
       });
-      if (path === "cells")
+      if (path === "cells" && !originals)
         clearSavedDrafts(drafts, (payload as CellBody).cells);
       getQueryClient().setQueryData<WorkspaceState>(keys.state(), (old) =>
         old ? { ...old, revision: result.revision } : old,

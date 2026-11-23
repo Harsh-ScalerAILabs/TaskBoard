@@ -1,14 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import {
+  memo,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Logo } from "@/components/brand";
 import { Calendar, type CalendarHandle } from "@/components/date-picker";
 import { Select } from "@/components/select";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useMenuDismiss } from "@/components/use-menu-dismiss";
 import { drafts, load, mutate, signOut, useSaveStatus } from "@/lib/mutations";
-import type { WorkspaceState } from "@/lib/types";
+import type { Member, WorkspaceState } from "@/lib/types";
 import { openDialog } from "@/lib/dialogs";
 import { useWorkspace } from "@/lib/workspace";
 import { CategoryTabs } from "./category-tabs";
@@ -26,6 +33,7 @@ import {
   setView,
   useView,
   visibleRows,
+  rowSearchText,
   type Sort,
 } from "./view-state";
 
@@ -34,6 +42,8 @@ const shortDate = (d: string) =>
     month: "short",
     day: "numeric",
   });
+
+const Grid = memo(SheetTable);
 
 let groupDefaultApplied = false;
 
@@ -45,39 +55,101 @@ export function WeeklySheet({ initial }: { initial: WorkspaceState }) {
   const weekStart = prefs?.weekStart ?? "monday";
   // Until someone picks a range, open on this week from the workspace's week
   // start, for its default number of days (the same on the server and client).
-  const view = stored.rangeChosen
-    ? stored
-    : {
-        ...stored,
-        start: weekOf(localToday(), weekStart),
-        span: prefs?.defaultDays ?? 7,
-      };
-  const rows = visibleRows(state, view),
-    // Weekends can be hidden in Settings.
-    dates = days(view.start, view.span).filter(
-      (d) =>
-        state.settings?.showWeekends !== false ||
-        ![0, 6].includes(new Date(d + "T12:00:00Z").getUTCDay()),
-    );
+  const start = stored.rangeChosen
+    ? stored.start
+    : weekOf(localToday(), weekStart);
+  const span = stored.rangeChosen ? stored.span : (prefs?.defaultDays ?? 7);
+  const query = useDeferredValue(stored.query);
+  const dates = useMemo(
+    () =>
+      days(start, span).filter(
+        (d) =>
+          prefs?.showWeekends !== false ||
+          stored.revealedDay === d ||
+          ![0, 6].includes(new Date(d + "T12:00:00Z").getUTCDay()),
+      ),
+    [start, span, prefs?.showWeekends, stored.revealedDay],
+  );
+  const searching = Boolean(query);
+  const searchText = useMemo(
+    () => (searching ? rowSearchText(state, dates) : null),
+    [searching, state, dates],
+  );
+  const view = { ...stored, start, span, query };
+  const { section, sort, autoGroup, layoutVersion } = stored;
+  const rows = useMemo(
+    () =>
+      visibleRows(
+        state,
+        { section, sort, query, autoGroup },
+        dates,
+        searchText,
+      ),
+    // Local row order is read from browser storage when layoutVersion changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state, section, sort, query, autoGroup, layoutVersion, dates, searchText],
+  );
+  const [target, setTarget] = useState<{ id: number; day: string } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!target) return;
+    const selector = target.day
+      ? `td[data-member="${target.id}"][data-day="${target.day}"]`
+      : `td[data-person="${target.id}"]`;
+    const cell = document.querySelector<HTMLElement>(selector);
+    if (!cell) return;
+    const frame = requestAnimationFrame(() => {
+      cell.focus({ preventScroll: true });
+      cell.scrollIntoView({ block: "center", inline: "center" });
+      setTarget(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [target, rows, dates]);
   const pickDate = useRef<HTMLButtonElement>(null);
   const calendar = useRef<CalendarHandle>(null);
   useMenuDismiss();
-  // ⌘F / Ctrl+F opens find and replace for the sheet (instead of the browser's find).
-  const findArgs = useRef({ state, rows, dates });
-  useEffect(() => {
-    findArgs.current = { state, rows, dates };
-  });
+  function openSearch() {
+    function reveal(member: Member, day: string) {
+      const patch: Parameters<typeof setView>[0] = {};
+      if (section !== "All teams" && member.section !== section)
+        patch.section = member.section;
+      if (!rows.some((m) => m.id === member.id)) patch.query = "";
+      if (day && !dates.includes(day)) {
+        patch.start = day;
+        patch.span = 1;
+        patch.rangeChosen = true;
+        patch.revealedDay = day;
+        patch.query = "";
+      }
+      setView(patch);
+      setTarget({ id: member.id, day });
+    }
+    openDialog(
+      <FindReplace
+        rows={rows}
+        dates={dates}
+        initialFind={stored.query}
+        onReveal={reveal}
+      />,
+    );
+  }
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
-      if (e.key.toLowerCase() !== "f") return;
+      if (
+        !(e.metaKey || e.ctrlKey) ||
+        e.shiftKey ||
+        e.altKey ||
+        e.key.toLowerCase() !== "f"
+      )
+        return;
       if (document.querySelector("dialog[open]")) return;
       e.preventDefault();
-      openDialog(<FindReplace {...findArgs.current} />);
+      openSearch();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  });
   // "Group matching tasks" starts as the workspace default, once per visit.
   useEffect(() => {
     if (groupDefaultApplied) return;
@@ -138,11 +210,20 @@ export function WeeklySheet({ initial }: { initial: WorkspaceState }) {
         <input
           className="search"
           id="search"
-          placeholder="Search…"
+          type="search"
+          placeholder="Filter people or tasks…"
           aria-label="Search people or tasks"
-          value={view.query}
+          value={stored.query}
           onChange={(e) => setView({ query: e.target.value })}
         />
+        <button
+          type="button"
+          className="sheet-find"
+          onClick={openSearch}
+          aria-keyshortcuts="Control+F Meta+F"
+        >
+          Search sheet
+        </button>
         <span className="spacer"></span>
         <details className="more view-menu">
           <summary aria-label="View options">View</summary>
@@ -248,7 +329,7 @@ export function WeeklySheet({ initial }: { initial: WorkspaceState }) {
           }
         />
       </div>
-      <SheetTable
+      <Grid
         state={state}
         rows={rows}
         dates={dates}
