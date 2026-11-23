@@ -657,7 +657,10 @@ function Cell({
   // is not being edited it shows the saved value (or an unsaved draft).
   useLayoutEffect(() => {
     const el = input.current;
-    if (el && el.readOnly && el.value !== shown) el.value = shown;
+    // A cell being edited keeps what was typed; untouched, it follows saves
+    // (undo, redo, other people's changes).
+    if (el && (el.readOnly || !drafts.has(key)) && el.value !== shown)
+      el.value = shown;
     if (el) fitHeight(el);
   });
   // Saves on the native change event (commit on blur or Enter), as before.
@@ -722,21 +725,16 @@ function Cell({
         ref={input}
         rows={1}
         data-editable={String(canEdit)}
-        title={`${priority ? "Priority · " : ""}${canEdit ? "Double-click to edit" : "Read-only"}`}
+        title={`${priority ? "Priority · " : ""}${canEdit ? "Click to edit" : "Read-only"}`}
         aria-label={`${m.name} ${day}`}
         defaultValue={shown}
         placeholder="—"
-        onFocus={(e) => (e.currentTarget.readOnly = true)}
+        // One click starts editing (the caret goes where you clicked);
+        // cells you can't edit stay read-only.
+        onFocus={(e) => (e.currentTarget.readOnly = !canEdit || isFilling())}
         onBlur={(e) => {
           e.currentTarget.readOnly = true;
           setSuggest(null);
-        }}
-        onDoubleClick={(e) => {
-          const el = e.currentTarget;
-          if (!canEdit || isFilling()) return;
-          el.focus();
-          el.readOnly = false;
-          el.setSelectionRange(el.value.length, el.value.length);
         }}
         onInput={(e) => {
           const el = e.currentTarget;
@@ -775,21 +773,21 @@ function Cell({
             if (/^(Arrow(Left|Right)|Home|End|Page(Up|Down))$/.test(e.key))
               setSuggest(null);
           }
-          // A selected cell (clicked once, not being edited) works like a
-          // spreadsheet cell; while editing, keys edit the text as usual.
+          const mod = e.metaKey || e.ctrlKey,
+            k = e.key.toLowerCase();
+          // Before anything is typed, undo and redo act on the sheet's saved
+          // changes; once typing starts they edit the text as usual.
+          if (
+            mod &&
+            (k === "z" || k === "y") &&
+            (el.readOnly || el.value === value)
+          ) {
+            e.preventDefault();
+            void (k === "y" || e.shiftKey ? redo() : undo());
+            return;
+          }
+          // A read-only cell works like a selected spreadsheet cell.
           if (el.readOnly) {
-            const mod = e.metaKey || e.ctrlKey,
-              k = e.key.toLowerCase();
-            if (mod && k === "z") {
-              e.preventDefault();
-              void (e.shiftKey ? redo() : undo());
-              return;
-            }
-            if (mod && k === "y") {
-              e.preventDefault();
-              void redo();
-              return;
-            }
             // Delete, Backspace or Cmd/Ctrl+Backspace clears the cell.
             if (e.key === "Backspace" || e.key === "Delete") {
               e.preventDefault();
@@ -814,23 +812,27 @@ function Cell({
         }}
         onClick={() => setSuggest(null)}
         onPaste={(e) => onPaste(e, m, day)}
-        // A selected cell copies its whole content, not just a text selection.
+        // With no text selected, copy and cut take the whole cell.
         onCopy={(e) => {
           const el = e.currentTarget;
-          if (!el.readOnly) return;
+          if (!el.readOnly && el.selectionStart !== el.selectionEnd) return;
           e.preventDefault();
           e.clipboardData.setData("text/plain", cellClipboardText(el.value));
         }}
         onCut={(e) => {
           const el = e.currentTarget;
-          if (!el.readOnly) return;
+          if (!el.readOnly && el.selectionStart !== el.selectionEnd) return;
           e.preventDefault();
           e.clipboardData.setData("text/plain", cellClipboardText(el.value));
-          if (canEdit && el.value)
+          if (canEdit && el.value) {
+            el.value = "";
+            fitHeight(el);
+            setDraft(key, null);
             mutate("cells", {
               cells: [{ memberId: m.id, day, value: "" }],
               autoGroup,
             });
+          }
         }}
       />
       {suggest && (
