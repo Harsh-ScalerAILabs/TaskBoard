@@ -1,0 +1,136 @@
+name: Checks
+
+# Runs on every pull request into main (and on main itself), so each PR shows a pass or fail.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# A newer push to the same branch cancels the older run, which saves free minutes.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: API (lint, format, tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      # The tests create and drop their own throwaway databases on this server.
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: taskboard
+          POSTGRES_PASSWORD: taskboard_local_only
+          POSTGRES_DB: taskboard
+        ports:
+          - 55433:5432
+        options: >-
+          --health-cmd "pg_isready -U taskboard -d taskboard"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      TEST_DATABASE_URL: postgresql://taskboard:taskboard_local_only@127.0.0.1:55433/taskboard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Lockfile
+        # Fails when pyproject.toml changed without updating uv.lock.
+        run: uv lock --check
+      - name: Install
+        run: uv sync --frozen
+      - name: Lint
+        run: uv run ruff check .
+      - name: Format
+        run: uv run ruff format --check .
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - name: Migrations (pnpm db:migrate)
+        # The same command as locally: every migration applies to an empty database.
+        working-directory: .
+        env:
+          DATABASE_URL: postgresql+psycopg://taskboard:taskboard_local_only@127.0.0.1:55433/taskboard
+        run: pnpm db:migrate
+      - name: Models match migrations
+        # Fails when a model changes without a new migration.
+        env:
+          DATABASE_URL: postgresql+psycopg://taskboard:taskboard_local_only@127.0.0.1:55433/taskboard
+        run: uv run alembic check
+      - name: Tests
+        run: uv run pytest -q
+
+  web:
+    name: Web (types, lint, format, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Lint
+        run: pnpm lint
+      - name: Format
+        run: pnpm format:check
+      - name: Build
+        run: pnpm build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+
+  security:
+    name: Security (secrets, dependencies)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The whole history, so a secret committed and later removed is still caught.
+          fetch-depth: 0
+      - name: Secrets (gitleaks)
+        run: >-
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.24.3
+          git /repo --no-banner --redact
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Python dependencies (pip-audit)
+        working-directory: backend
+        run: |
+          uv export --frozen --no-dev --no-hashes --format requirements-txt > requirements.txt
+          uvx pip-audit -r requirements.txt --disable-pip --no-deps
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Web dependencies (pnpm audit)
+        working-directory: frontend
+        # Production dependencies; fails on high or critical advisories.
+        run: pnpm audit --prod --audit-level high

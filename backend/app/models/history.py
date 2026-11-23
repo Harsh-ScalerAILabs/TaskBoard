@@ -1,4 +1,4 @@
-from sqlalchemy import BigInteger, ForeignKey, Identity, Integer, Text, text
+from sqlalchemy import BigInteger, ForeignKey, Identity, Index, Integer, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .base import Base
@@ -22,6 +22,8 @@ class Notification(Base):
     """A task change waiting to be DMed on Slack, queued in the same transaction as the edit."""
 
     __tablename__ = "notifications"
+    # The delivery worker looks up due messages by status and next attempt.
+    __table_args__ = (Index("notification_delivery", "status", "nextattempt"),)
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     seq: Mapped[int] = mapped_column(BigInteger, Identity(always=False), unique=True)
     member_id: Mapped[int] = mapped_column("memberid", ForeignKey("members.id"))

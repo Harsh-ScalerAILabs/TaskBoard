@@ -3,6 +3,7 @@ from sqlalchemy import (
     Double,
     ForeignKey,
     Identity,
+    Index,
     Integer,
     Text,
     text,
@@ -31,6 +32,8 @@ class Designation(Base):
     """A post such as QA Lead or MTS 1; visible only to admins."""
 
     __tablename__ = "designations"
+    # Names are unique ignoring case (index created by migration 0001).
+    __table_args__ = (Index("designations_name", text("lower(name)"), unique=True),)
     id: Mapped[int] = mapped_column(Integer, Identity(always=False), primary_key=True)
     name: Mapped[str] = mapped_column(Text)
     position: Mapped[float] = mapped_column(Double, server_default=text("0"))
@@ -38,6 +41,7 @@ class Designation(Base):
 
 class EmploymentType(Base):
     __tablename__ = "employment_types"
+    __table_args__ = (Index("employment_types_name", text("lower(name)"), unique=True),)
     # A stable slug of the first name; renaming keeps it.
     key: Mapped[str] = mapped_column(Text, primary_key=True)
     name: Mapped[str] = mapped_column(Text)
@@ -48,7 +52,11 @@ class Member(Base):
     """A person's row in one team. Copies in other categories point at the original."""
 
     __tablename__ = "members"
-    __table_args__ = (CheckConstraint("namebold IN (0,1)"),)
+    __table_args__ = (
+        CheckConstraint("namebold IN (0,1)"),
+        # Finds every copy of a person through their original row.
+        Index("members_root", text("(COALESCE(copyof, id))")),
+    )
     id: Mapped[int] = mapped_column(Integer, Identity(always=False), primary_key=True)
     name: Mapped[str] = mapped_column(Text)
     email: Mapped[str] = mapped_column(Text, server_default=text("''"))
