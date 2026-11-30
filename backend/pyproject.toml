@@ -9,7 +9,7 @@ dependencies = [
   "psycopg[binary]>=3.2,<4",
   "alembic>=1.14,<2",
   "pydantic-settings>=2.7,<3",
-  "httpx>=0.28,<1",
+  "httpx>=0.29.0,<1",
   "slack-sdk>=3.33,<4",
 ]
 
